@@ -4,7 +4,7 @@
   },
   "spec": {
     "title": "Payment API latency and error-rate incident",
-    "description": "A repeatable, synthetic SRE investigation showing how a slow downstream payment dependency drives latency and errors.",
+    "description": "A captured SRE exercise: real HTTP requests sent to the demo app, with measured request durations and injected errors collected by Prometheus.",
     "tags": [
       "incident",
       "demo",
@@ -32,7 +32,7 @@
           "content": {
             "kind": "Markdown",
             "spec": {
-              "text": "## Incident summary\n\n**Scenario:** the checkout service depends on a payment provider whose response time regresses. The fixture contains 1,000 baseline requests and 1,000 incident requests. Baseline has 5 errors (0.5%); the incident has 110 errors (11%).\n\n**Impact:** checkout requests become slow and 500 responses rise sharply. The incident-phase synthetic p95 is approximately 1.5 seconds versus about 0.25 seconds at baseline.\n\n**Evidence note:** these are deliberately synthetic, repeatable exercise measurements, not telemetry from a real customer system. The `demo_requests_total` and `demo_errors_total` metrics are live counters for requests handled by the current demo-app instance; the `demo_incident_*` series are the fixed incident fixture."
+              "text": "## Incident summary\n\nThis Notebook investigates an induced dependency-latency incident against the running demo service. The deployment workflow sends real HTTP requests to the demo Cloud Run URL in three phases: baseline, incident, and recovery. The demo app records request counts by HTTP status and measures each request duration; Prometheus scrapes those observations while the exercise runs.\n\n**Incident injection:** 350 ms added request latency and a deterministic 10% HTTP 500 rate. **Mitigation:** return latency and error rate to baseline. The panels below query the captured Prometheus counters and histogram; values reflect the requests observed in this run and are not hard-coded sample counts.\n\nThis is an intentionally generated test incident, not customer or production telemetry."
             }
           }
         }
@@ -43,7 +43,7 @@
           "content": {
             "kind": "Markdown",
             "spec": {
-              "text": "## Investigation timeline\n\n1. **14:02 UTC:** payment provider latency rises after a simulated dependency change.\n2. **14:04 UTC:** checkout p95 exceeds the 1 second objective; elevated 500s begin.\n3. **14:09 UTC:** responders compare baseline and incident request outcomes and latency distributions below.\n4. **14:16 UTC:** mitigation disables the slow provider path and routes through the fallback.\n5. **14:22 UTC:** error rate returns to baseline; follow-up is to add a provider timeout and a fallback-health alert.\n\nThe timestamps and scenario are an exercise narrative paired with the synthetic Prometheus fixture."
+              "text": "## Investigation timeline\n\n1. The workflow sends baseline requests at low latency with no injected failures.\n2. The workflow switches the demo service to the `incident` phase (350 ms added latency and 10% deterministic HTTP 500s) and sends 100 requests.\n3. Prometheus scrapes the app during the incident and stores the observed counters and duration histogram.\n4. The workflow switches to `recovery`, sends more requests, and verifies that all three phases and incident errors are queryable in Prometheus before reporting success.\n\nThe deployment job log reports the observed request totals from the Prometheus query. The exact counts can differ if extra requests reach the public demo URL during the exercise."
             }
           }
         }
@@ -54,7 +54,7 @@
           "content": {
             "kind": "Markdown",
             "spec": {
-              "text": "## Root cause and actions\n\n**Root cause:** a slow downstream payment dependency increases checkout request duration; requests exceeding the application timeout surface as HTTP 500 responses.\n\n**Why this is supported:** the incident phase has a much larger upper-tail latency distribution and a higher 500 count than baseline. The incident is not explained by a rise in total demand in this fixed fixture: both phases contain 1,000 requests.\n\n**Actions:**\n- Set a bounded timeout for the payment-provider call.\n- Keep a circuit breaker and a tested fallback route.\n- Alert on both checkout p95 and the 5xx ratio.\n- Capture dependency latency and timeout reason as separate metrics."
+              "text": "## Root cause and actions\n\n**Root cause in this exercise:** the demo's injected dependency delay adds 350 ms to each incident-phase request; the deterministic error injection returns HTTP 500 for 10% of incident-phase requests.\n\n**Evidence:** compare measured request counts by phase/status and the measured request-duration p95 panel. Both are based on the live requests generated for this run.\n\n**Actions illustrated:**\n- Bound the downstream dependency timeout.\n- Keep a circuit breaker and a tested fallback route.\n- Alert on checkout p95 and the 5xx ratio.\n- Record dependency latency and timeout reason separately."
             }
           }
         }
