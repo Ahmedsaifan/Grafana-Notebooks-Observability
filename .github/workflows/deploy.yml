@@ -1,0 +1,138 @@
+name: Deploy Grafana stack to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  REGION: us-central1
+  REPOSITORY: grafana-notebooks
+  IMAGE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud with OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Configure Artifact Registry
+        run: |
+          gcloud artifacts repositories describe "$REPOSITORY" \
+            --location="$REGION" --project="$IMAGE_PROJECT" >/dev/null 2>&1 ||
+          gcloud artifacts repositories create "$REPOSITORY" \
+            --repository-format=docker \
+            --location="$REGION" \
+            --project="$IMAGE_PROJECT" \
+            --description="Grafana Notebooks stack images"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push images
+        env:
+          DEMO_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/demo-app:${{ github.sha }}
+          GRAFANA_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/grafana:${{ github.sha }}
+          PROMETHEUS_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/prometheus:${{ github.sha }}
+        run: |
+          docker build -f Dockerfile -t "$DEMO_IMAGE" .
+          docker push "$DEMO_IMAGE"
+          docker build -f Dockerfile.grafana -t "$GRAFANA_IMAGE" .
+          docker push "$GRAFANA_IMAGE"
+          docker build -f Dockerfile.prometheus -t "$PROMETHEUS_IMAGE" .
+          docker push "$PROMETHEUS_IMAGE"
+          echo "DEMO_IMAGE=$DEMO_IMAGE" >> "$GITHUB_ENV"
+          echo "GRAFANA_IMAGE=$GRAFANA_IMAGE" >> "$GITHUB_ENV"
+          echo "PROMETHEUS_IMAGE=$PROMETHEUS_IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy demo app
+        run: |
+          gcloud run deploy grafana-demo \
+            --project="$IMAGE_PROJECT" \
+            --region="$REGION" \
+            --image="$DEMO_IMAGE" \
+            --platform=managed \
+            --allow-unauthenticated \
+            --ingress=all \
+            --min=0 \
+            --max=1 \
+            --cpu=1 \
+            --memory=256Mi \
+            --port=8080 \
+            --timeout=30 \
+            --concurrency=40 \
+            --cpu-throttling \
+            --quiet
+
+          DEMO_URL="$(gcloud run services describe grafana-demo \
+            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)')"
+          echo "DEMO_URL=$DEMO_URL" >> "$GITHUB_ENV"
+          echo "DEMO_TARGET=${DEMO_URL#https://}" >> "$GITHUB_ENV"
+
+      - name: Deploy Prometheus
+        run: |
+          gcloud run deploy grafana-notebooks-prometheus \
+            --project="$IMAGE_PROJECT" \
+            --region="$REGION" \
+            --image="$PROMETHEUS_IMAGE" \
+            --platform=managed \
+            --allow-unauthenticated \
+            --ingress=all \
+            --min=0 \
+            --max=1 \
+            --cpu=1 \
+            --memory=512Mi \
+            --port=9090 \
+            --timeout=300 \
+            --concurrency=80 \
+            --cpu-throttling \
+            --set-env-vars="DEMO_APP_TARGET=$DEMO_TARGET" \
+            --quiet
+
+          PROM_URL="$(gcloud run services describe grafana-notebooks-prometheus \
+            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)')"
+          echo "PROM_URL=$PROM_URL" >> "$GITHUB_ENV"
+
+      - name: Deploy Grafana
+        run: |
+          gcloud run deploy grafana-notebooks \
+            --project="$IMAGE_PROJECT" \
+            --region="$REGION" \
+            --image="$GRAFANA_IMAGE" \
+            --platform=managed \
+            --service-account="${{ vars.WIF_SERVICE_ACCOUNT }}" \
+            --allow-unauthenticated \
+            --ingress=all \
+            --min=0 \
+            --max=1 \
+            --cpu=1 \
+            --memory=1Gi \
+            --port=3000 \
+            --timeout=300 \
+            --concurrency=20 \
+            --cpu-throttling \
+            --set-env-vars="PROMETHEUS_URL=$PROM_URL" \
+            --set-secrets="GF_SECURITY_ADMIN_PASSWORD=grafana-admin-password:latest" \
+            --quiet
+
+      - name: Print service URLs
+        run: |
+          gcloud run services describe grafana-notebooks \
+            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)'

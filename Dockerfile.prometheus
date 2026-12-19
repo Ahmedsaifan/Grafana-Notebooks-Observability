@@ -1,0 +1,10 @@
+FROM prom/prometheus:v3.5.0
+
+USER root
+COPY config/prometheus/prometheus.yml.template /etc/prometheus/prometheus.yml.template
+COPY scripts/prometheus-entrypoint.sh /prometheus-entrypoint.sh
+RUN chmod 0755 /prometheus-entrypoint.sh
+USER nobody
+
+EXPOSE 9090
+ENTRYPOINT ["/prometheus-entrypoint.sh"]
