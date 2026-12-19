@@ -38,12 +38,7 @@ jobs:
       - name: Configure Artifact Registry
         run: |
           gcloud artifacts repositories describe "$REPOSITORY" \
-            --location="$REGION" --project="$PROJECT_ID" >/dev/null 2>&1 ||
-          gcloud artifacts repositories create "$REPOSITORY" \
-            --repository-format=docker \
-            --location="$REGION" \
-            --project="$PROJECT_ID" \
-            --description="Grafana Notebooks stack images"
+            --location="$REGION" --project="$PROJECT_ID"
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push images
