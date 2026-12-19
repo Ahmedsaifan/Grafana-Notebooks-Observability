@@ -1,30 +1,33 @@
 # GCP setup for Grafana Notebooks
 
-This setup creates the project dependencies, GitHub Workload Identity Federation, Artifact Registry, Grafana admin secret, and a monthly billing budget. No Cloud SQL, NAT gateway, or external HTTP(S) load balancer is created.
+This setup configures the existing GCP project `psychic-expanse-250307`, GitHub Workload Identity Federation, Artifact Registry, and the Grafana admin secret. Billing is already linked, and the RM50 monthly budget alert for `AHMEDSAIFAN@GMAIL.COM` is already created; this guide does not create or modify a budget. No Cloud SQL, NAT gateway, or external HTTP(S) load balancer is created.
 
 Set these shell variables once:
 
 ```bash
-export PROJECT_ID="<globally-unique-project-id>"
+export PROJECT_ID="psychic-expanse-250307"
 export REGION="us-central1"
-export BILLING_ACCOUNT_ID="<billing-account-id>"
-export GITHUB_OWNER="<github-owner>"
-export GITHUB_REPOSITORY="<github-repository>"
-export BUDGET_AMOUNT_USD="10"
-export ALERT_EMAIL="<billing-alert-email>"
+export BILLING_ACCOUNT_ID="01191F-33D212-BFFAF4"
+export GITHUB_OWNER="Ahmedsaifan"
+export GITHUB_REPOSITORY="Grafana-Notebooks-Observability"
+export ALERT_EMAIL="AHMEDSAIFAN@GMAIL.COM"
 export WIF_POOL="github-actions"
 export WIF_PROVIDER="github-actions"
 export WIF_SERVICE_ACCOUNT="github-actions"
 export REPOSITORY="grafana-notebooks"
-export GRAFANA_ADMIN_PASSWORD="<long-random-password>"
+read -rsp "Grafana admin password: " GRAFANA_ADMIN_PASSWORD
+echo
+export GRAFANA_ADMIN_PASSWORD
 ```
 
 ## 1. Create and configure the project
 
+The project already exists and its billing account is already linked. Confirm the active account and project before continuing:
+
 ```bash
-gcloud projects create "$PROJECT_ID" --name="Grafana Notebooks"
-gcloud billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT_ID"
 gcloud config set project "$PROJECT_ID"
+gcloud projects describe "$PROJECT_ID" --format="value(projectId)"
+gcloud billing projects describe "$PROJECT_ID"
 
 gcloud services enable \
   run.googleapis.com \
@@ -131,30 +134,14 @@ In **GitHub > Settings > Secrets and variables > Actions > Variables**, set:
 
 | Variable | Value |
 |---|---|
-| `GCP_PROJECT_ID` | `$PROJECT_ID` |
 | `WIF_PROVIDER` | output of the provider describe command |
 | `WIF_SERVICE_ACCOUNT` | `${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com` |
 
-No JSON key or service-account key secret is required.
+The deployment workflow already targets `psychic-expanse-250307`; no project-ID variable or JSON service-account key is required.
 
-## 6. Create a billing budget and alert
+## 6. Verify the existing billing budget
 
-Create a monthly project budget with 50%, 90%, and 100% thresholds:
-
-```bash
-gcloud billing budgets create \
-  --billing-account="$BILLING_ACCOUNT_ID" \
-  --display-name="Grafana Notebooks monthly budget" \
-  --budget-amount="${BUDGET_AMOUNT_USD}USD" \
-  --threshold-rule="percent=0.5,basis=current-spend" \
-  --threshold-rule="percent=0.9,basis=current-spend" \
-  --threshold-rule="percent=1.0,basis=current-spend" \
-  --filter-projects="projects/${PROJECT_ID}" \
-  --calendar-period="MONTH" \
-  --notifications-rule-email-recipients="$ALERT_EMAIL"
-```
-
-List budgets and alert channels:
+The RM50 monthly budget alert is already configured for `AHMEDSAIFAN@GMAIL.COM`. Do not create another budget. To confirm the billing account's existing budget:
 
 ```bash
 gcloud billing budgets list --billing-account="$BILLING_ACCOUNT_ID"

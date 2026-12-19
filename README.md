@@ -1,6 +1,7 @@
 # Grafana Notebooks SRE Stack on GCP
 
 This repository deploys a disposable Grafana OSS/Prometheus incident investigation stack to GCP Cloud Run.
+The deployment workflow targets project `psychic-expanse-250307` in `us-central1`.
 
 The stack includes:
 
@@ -15,6 +16,7 @@ Cloud Run's filesystem and services are ephemeral. Export Grafana Notebooks and 
 ## Deploy
 
 Follow [SETUP_GCP.md](SETUP_GCP.md). The deployment workflow is at [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
+The project's RM50 monthly billing alert is already configured; deployment does not create another budget.
 
 ## Teardown
 

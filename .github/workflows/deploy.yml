@@ -12,7 +12,7 @@ permissions:
 env:
   REGION: us-central1
   REPOSITORY: grafana-notebooks
-  IMAGE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+  PROJECT_ID: psychic-expanse-250307
 
 jobs:
   deploy:
@@ -27,30 +27,30 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
-          project_id: ${{ vars.GCP_PROJECT_ID }}
+          project_id: ${{ env.PROJECT_ID }}
           token_format: access_token
 
       - name: Set up gcloud
         uses: google-github-actions/setup-gcloud@v2
         with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
+          project_id: ${{ env.PROJECT_ID }}
 
       - name: Configure Artifact Registry
         run: |
           gcloud artifacts repositories describe "$REPOSITORY" \
-            --location="$REGION" --project="$IMAGE_PROJECT" >/dev/null 2>&1 ||
+            --location="$REGION" --project="$PROJECT_ID" >/dev/null 2>&1 ||
           gcloud artifacts repositories create "$REPOSITORY" \
             --repository-format=docker \
             --location="$REGION" \
-            --project="$IMAGE_PROJECT" \
+            --project="$PROJECT_ID" \
             --description="Grafana Notebooks stack images"
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push images
         env:
-          DEMO_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/demo-app:${{ github.sha }}
-          GRAFANA_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/grafana:${{ github.sha }}
-          PROMETHEUS_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/prometheus:${{ github.sha }}
+          DEMO_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/demo-app:${{ github.sha }}
+          GRAFANA_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/grafana:${{ github.sha }}
+          PROMETHEUS_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/prometheus:${{ github.sha }}
         run: |
           docker build -f Dockerfile -t "$DEMO_IMAGE" .
           docker push "$DEMO_IMAGE"
@@ -65,7 +65,7 @@ jobs:
       - name: Deploy demo app
         run: |
           gcloud run deploy grafana-demo \
-            --project="$IMAGE_PROJECT" \
+            --project="$PROJECT_ID" \
             --region="$REGION" \
             --image="$DEMO_IMAGE" \
             --platform=managed \
@@ -82,14 +82,14 @@ jobs:
             --quiet
 
           DEMO_URL="$(gcloud run services describe grafana-demo \
-            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)')"
+            --project="$PROJECT_ID" --region="$REGION" --format='value(status.url)')"
           echo "DEMO_URL=$DEMO_URL" >> "$GITHUB_ENV"
           echo "DEMO_TARGET=${DEMO_URL#https://}" >> "$GITHUB_ENV"
 
       - name: Deploy Prometheus
         run: |
           gcloud run deploy grafana-notebooks-prometheus \
-            --project="$IMAGE_PROJECT" \
+            --project="$PROJECT_ID" \
             --region="$REGION" \
             --image="$PROMETHEUS_IMAGE" \
             --platform=managed \
@@ -107,13 +107,13 @@ jobs:
             --quiet
 
           PROM_URL="$(gcloud run services describe grafana-notebooks-prometheus \
-            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)')"
+            --project="$PROJECT_ID" --region="$REGION" --format='value(status.url)')"
           echo "PROM_URL=$PROM_URL" >> "$GITHUB_ENV"
 
       - name: Deploy Grafana
         run: |
           gcloud run deploy grafana-notebooks \
-            --project="$IMAGE_PROJECT" \
+            --project="$PROJECT_ID" \
             --region="$REGION" \
             --image="$GRAFANA_IMAGE" \
             --platform=managed \
@@ -135,4 +135,4 @@ jobs:
       - name: Print service URLs
         run: |
           gcloud run services describe grafana-notebooks \
-            --project="$IMAGE_PROJECT" --region="$REGION" --format='value(status.url)'
+            --project="$PROJECT_ID" --region="$REGION" --format='value(status.url)'
