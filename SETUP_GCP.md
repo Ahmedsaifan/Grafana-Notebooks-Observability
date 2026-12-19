@@ -196,6 +196,8 @@ After all verification above, merge the deployment PR to `main` or manually run 
 - `grafana-notebooks-prometheus` at scale 0-1
 - `grafana-notebooks` at scale 0-1
 
+The workflow also sets Grafana's `GF_SERVER_ROOT_URL` to its HTTPS Cloud Run service URL so redirects and browser sessions use the external URL correctly.
+
 Retrieve the Grafana URL:
 
 ```bash

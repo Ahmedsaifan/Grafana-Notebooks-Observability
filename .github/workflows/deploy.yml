@@ -127,6 +127,14 @@ jobs:
             --set-secrets="GF_SECURITY_ADMIN_PASSWORD=grafana-admin-password:latest" \
             --quiet
 
+          GRAFANA_URL="$(gcloud run services describe grafana-notebooks \
+            --project="$PROJECT_ID" --region="$REGION" --format='value(status.url)')"
+          gcloud run services update grafana-notebooks \
+            --project="$PROJECT_ID" \
+            --region="$REGION" \
+            --update-env-vars="GF_SERVER_ROOT_URL=${GRAFANA_URL}/" \
+            --quiet
+
       - name: Print service URLs
         run: |
           gcloud run services describe grafana-notebooks \
