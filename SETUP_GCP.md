@@ -1,30 +1,33 @@
 # GCP setup for Grafana Notebooks
 
-This setup creates the project dependencies, GitHub Workload Identity Federation, Artifact Registry, Grafana admin secret, and a monthly billing budget. No Cloud SQL, NAT gateway, or external HTTP(S) load balancer is created.
+This setup configures the existing GCP project `psychic-expanse-250307`, GitHub Workload Identity Federation, Artifact Registry, and the Grafana admin secret. Billing is already linked, and the RM50 monthly budget alert for `AHMEDSAIFAN@GMAIL.COM` is already created; this guide does not create or modify a budget. No Cloud SQL, NAT gateway, or external HTTP(S) load balancer is created.
 
 Set these shell variables once:
 
 ```bash
-export PROJECT_ID="<globally-unique-project-id>"
+export PROJECT_ID="psychic-expanse-250307"
 export REGION="us-central1"
-export BILLING_ACCOUNT_ID="<billing-account-id>"
-export GITHUB_OWNER="<github-owner>"
-export GITHUB_REPOSITORY="<github-repository>"
-export BUDGET_AMOUNT_USD="10"
-export ALERT_EMAIL="<billing-alert-email>"
-export WIF_POOL="github-actions"
-export WIF_PROVIDER="github-actions"
-export WIF_SERVICE_ACCOUNT="github-actions"
+export BILLING_ACCOUNT_ID="01191F-33D212-BFFAF4"
+export GITHUB_OWNER="Ahmedsaifan"
+export GITHUB_REPOSITORY="Grafana-Notebooks-Observability"
+export ALERT_EMAIL="AHMEDSAIFAN@GMAIL.COM"
+export WIF_POOL="github-pool"
+export WIF_PROVIDER="github-provider"
+export WIF_SERVICE_ACCOUNT="github-actions-deployer"
 export REPOSITORY="grafana-notebooks"
-export GRAFANA_ADMIN_PASSWORD="<long-random-password>"
+read -rsp "Grafana admin password: " GRAFANA_ADMIN_PASSWORD
+echo
+export GRAFANA_ADMIN_PASSWORD
 ```
 
 ## 1. Create and configure the project
 
+The project already exists and its billing account is already linked. Confirm the active account and project before continuing:
+
 ```bash
-gcloud projects create "$PROJECT_ID" --name="Grafana Notebooks"
-gcloud billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT_ID"
 gcloud config set project "$PROJECT_ID"
+gcloud projects describe "$PROJECT_ID" --format="value(projectId)"
+gcloud billing projects describe "$PROJECT_ID"
 
 gcloud services enable \
   run.googleapis.com \
@@ -42,12 +45,17 @@ Choose an organization policy or service boundary appropriate for your account b
 
 ## 2. Create Artifact Registry
 
+Check first; only create the repository if it does not already exist. The deployment workflow expects it to be present and pushes images to it using `roles/artifactregistry.writer`.
+
 ```bash
-gcloud artifacts repositories create "$REPOSITORY" \
-  --repository-format=docker \
-  --location="$REGION" \
-  --project="$PROJECT_ID" \
-  --description="Grafana Notebooks stack images"
+if ! gcloud artifacts repositories describe "$REPOSITORY" \
+  --location="$REGION" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud artifacts repositories create "$REPOSITORY" \
+    --repository-format=docker \
+    --location="$REGION" \
+    --project="$PROJECT_ID" \
+    --description="Grafana Notebooks stack images"
+fi
 ```
 
 Delete old local-image digests and keep only the current Cloud Run revision; the repository must remain below 0.5 GB.
@@ -57,57 +65,94 @@ Delete old local-image digests and keep only the current Cloud Run revision; the
 Never place the password in a workflow or repository. Store it in Secret Manager:
 
 ```bash
-printf '%s' "$GRAFANA_ADMIN_PASSWORD" |
-  gcloud secrets create grafana-admin-password \
-    --project="$PROJECT_ID" \
-    --replication-policy="automatic" \
-    --data-file=-
+if ! gcloud secrets describe grafana-admin-password --project="$PROJECT_ID" >/dev/null 2>&1; then
+  printf '%s' "$GRAFANA_ADMIN_PASSWORD" |
+    gcloud secrets create grafana-admin-password \
+      --project="$PROJECT_ID" \
+      --replication-policy="automatic" \
+      --data-file=-
+fi
 ```
 
 The Cloud Run runtime secret is bound by the deployment workflow.
 
-## 4. Create the workload identity pool and provider
+## 4. Verify Workload Identity Federation
+
+The GitHub repository variables have been set to the provider and service account names shown below. Confirm these GCP resources exist and inspect the provider condition before deploying:
 
 ```bash
-gcloud iam workload-identity-pools create "$WIF_POOL" \
+gcloud iam workload-identity-pools describe "$WIF_POOL" \
   --project="$PROJECT_ID" \
-  --location="global" \
-  --display-name="GitHub Actions"
+  --location="global"
 
-gcloud iam workload-identity-pools providers create-oidc "$WIF_PROVIDER" \
+gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" \
   --project="$PROJECT_ID" \
   --location="global" \
   --workload-identity-pool="$WIF_POOL" \
-  --display-name="GitHub Actions OIDC" \
-  --issuer-uri="https://token.actions.githubusercontent.com" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.ref=assertion.ref" \
-  --attribute-condition="attribute.repository=='${GITHUB_OWNER}/${GITHUB_REPOSITORY}'"
+  --format="yaml"
+
+gcloud iam service-accounts describe \
+  "${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" \
+  --format="yaml"
 ```
 
-Create the deployer service account:
+The provider must trust only this repository (`Ahmedsaifan/Grafana-Notebooks-Observability`). If any resource is missing, create only that resource; do not rerun create commands against existing resources. For reference, the provider resource name is:
+
+```text
+projects/740455433616/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+```
+
+Create any missing resources with the repository-restricted provider condition below. Each resource is created only when its `describe` command fails:
 
 ```bash
-gcloud iam service-accounts create "$WIF_SERVICE_ACCOUNT" \
-  --project="$PROJECT_ID" \
-  --display-name="GitHub Actions Cloud Run deployer"
+if ! gcloud iam workload-identity-pools describe "$WIF_POOL" \
+  --project="$PROJECT_ID" --location="global" >/dev/null 2>&1; then
+  gcloud iam workload-identity-pools create "$WIF_POOL" \
+    --project="$PROJECT_ID" \
+    --location="global" \
+    --display-name="GitHub Actions"
+fi
 
-export WIF_PRINCIPAL="principalSet://iam.googleapis.com/projects/$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')/locations/global/workloadIdentityPools/${WIF_POOL}/attribute.repository/${GITHUB_OWNER}/${GITHUB_REPOSITORY}"
+if ! gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" \
+  --project="$PROJECT_ID" --location="global" \
+  --workload-identity-pool="$WIF_POOL" >/dev/null 2>&1; then
+  gcloud iam workload-identity-pools providers create-oidc "$WIF_PROVIDER" \
+    --project="$PROJECT_ID" \
+    --location="global" \
+    --workload-identity-pool="$WIF_POOL" \
+    --display-name="GitHub Actions OIDC" \
+    --issuer-uri="https://token.actions.githubusercontent.com" \
+    --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.ref=assertion.ref" \
+    --attribute-condition="attribute.repository=='${GITHUB_OWNER}/${GITHUB_REPOSITORY}'"
+fi
+
+if ! gcloud iam service-accounts describe \
+  "${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "$WIF_SERVICE_ACCOUNT" \
+    --project="$PROJECT_ID" \
+    --display-name="GitHub Actions Cloud Run deployer"
+fi
+```
+
+If the provider exists but lacks the repository restriction, update its condition before using it.
+
+The workload identity principal binding and deployer roles must also be present. These commands are safe to rerun:
+
+```bash
+export WIF_PRINCIPAL="principalSet://iam.googleapis.com/projects/740455433616/locations/global/workloadIdentityPools/${WIF_POOL}/attribute.repository/${GITHUB_OWNER}/${GITHUB_REPOSITORY}"
 
 gcloud iam service-accounts add-iam-policy-binding \
   "${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
   --project="$PROJECT_ID" \
   --role="roles/iam.workloadIdentityUser" \
   --member="$WIF_PRINCIPAL"
-```
 
-Grant only deployment responsibilities:
-
-```bash
 for ROLE in \
   roles/run.admin \
   roles/artifactregistry.writer \
-  roles/iam.serviceAccountUser \
-  roles/secretmanager.secretAccessor
+  roles/iam.serviceAccountUser
 do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" \
     --member="serviceAccount:${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
@@ -115,46 +160,29 @@ do
 done
 ```
 
-Get the provider resource name for the GitHub repository variables:
+Grant the Cloud Run runtime identity access to only the Grafana password secret:
 
 ```bash
-gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" \
+gcloud secrets add-iam-policy-binding grafana-admin-password \
   --project="$PROJECT_ID" \
-  --location="global" \
-  --workload-identity-pool="$WIF_POOL" \
-  --format="value(name)"
+  --member="serviceAccount:${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
 ```
 
 ## 5. Configure GitHub Actions variables
 
-In **GitHub > Settings > Secrets and variables > Actions > Variables**, set:
+The repository-level GitHub Actions variables are now set. Verify they match:
 
 | Variable | Value |
 |---|---|
-| `GCP_PROJECT_ID` | `$PROJECT_ID` |
-| `WIF_PROVIDER` | output of the provider describe command |
-| `WIF_SERVICE_ACCOUNT` | `${WIF_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com` |
+| `WIF_PROVIDER` | `projects/740455433616/locations/global/workloadIdentityPools/github-pool/providers/github-provider` |
+| `WIF_SERVICE_ACCOUNT` | `github-actions-deployer@psychic-expanse-250307.iam.gserviceaccount.com` |
 
-No JSON key or service-account key secret is required.
+No project-ID variable or JSON service-account key is required. The workflow targets `psychic-expanse-250307`.
 
-## 6. Create a billing budget and alert
+## 6. Verify the existing billing budget
 
-Create a monthly project budget with 50%, 90%, and 100% thresholds:
-
-```bash
-gcloud billing budgets create \
-  --billing-account="$BILLING_ACCOUNT_ID" \
-  --display-name="Grafana Notebooks monthly budget" \
-  --budget-amount="${BUDGET_AMOUNT_USD}USD" \
-  --threshold-rule="percent=0.5,basis=current-spend" \
-  --threshold-rule="percent=0.9,basis=current-spend" \
-  --threshold-rule="percent=1.0,basis=current-spend" \
-  --filter-projects="projects/${PROJECT_ID}" \
-  --calendar-period="MONTH" \
-  --notifications-rule-email-recipients="$ALERT_EMAIL"
-```
-
-List budgets and alert channels:
+The RM50 monthly budget alert is already configured for `AHMEDSAIFAN@GMAIL.COM`. Do not create another budget. To confirm the billing account's existing budget:
 
 ```bash
 gcloud billing budgets list --billing-account="$BILLING_ACCOUNT_ID"
@@ -162,7 +190,7 @@ gcloud billing budgets list --billing-account="$BILLING_ACCOUNT_ID"
 
 ## 7. Deploy
 
-Push to `main` or manually run **Deploy Grafana stack to Cloud Run**. The workflow deploys:
+After all verification above, merge the deployment PR to `main` or manually run **Deploy Grafana stack to Cloud Run** from the `main` branch. The workflow deploys:
 
 - `grafana-demo` at scale 0-1
 - `grafana-notebooks-prometheus` at scale 0-1
