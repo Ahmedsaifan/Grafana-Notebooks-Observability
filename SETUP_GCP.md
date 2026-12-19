@@ -197,6 +197,7 @@ After all verification above, merge the deployment PR to `main` or manually run 
 - `grafana-notebooks` at scale 0-1
 
 The workflow also sets Grafana's `GF_SERVER_ROOT_URL` to its HTTPS Cloud Run service URL so redirects and browser sessions use the external URL correctly.
+It also imports `docs/notebooks/payment-api-latency-incident.json` through Grafana's v2beta1 Notebooks API. The deployer identity must be able to read `grafana-admin-password` from Secret Manager for this step; grant `roles/secretmanager.secretAccessor` to `github-actions-deployer@psychic-expanse-250307.iam.gserviceaccount.com` on that secret. The notebook and telemetry fixture are synthetic demonstration data, not real customer data.
 
 Retrieve the Grafana URL:
 

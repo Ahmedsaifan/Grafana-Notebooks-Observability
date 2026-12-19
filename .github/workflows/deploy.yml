@@ -135,6 +135,20 @@ jobs:
             --update-env-vars="GF_SERVER_ROOT_URL=${GRAFANA_URL}/" \
             --quiet
 
+      - name: Seed sample incident notebook
+        run: |
+          password="$(gcloud secrets versions access latest \
+            --secret=grafana-admin-password \
+            --project="$PROJECT_ID")"
+          echo "::add-mask::$password"
+          GRAFANA_URL="$(gcloud run services describe grafana-notebooks \
+            --project="$PROJECT_ID" \
+            --region="$REGION" \
+            --format='value(status.url)')"
+          GRAFANA_URL="$GRAFANA_URL" \
+          GRAFANA_ADMIN_PASSWORD="$password" \
+            bash scripts/seed_notebook.sh
+
       - name: Print service URLs
         run: |
           gcloud run services describe grafana-notebooks \

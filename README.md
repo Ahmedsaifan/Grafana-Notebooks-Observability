@@ -10,8 +10,15 @@ The stack includes:
 - An instrumented demo app with latency and error injection
 - GitHub Actions deployment using Workload Identity Federation
 - Scale-to-zero Cloud Run services in `us-central1`
+- A seeded Grafana Notebook with a repeatable, synthetic payment API incident
 
 Cloud Run's filesystem and services are ephemeral. Export Grafana Notebooks and Prometheus results to GitHub before teardown.
+
+## Sample incident investigation
+
+The deployment workflow seeds `docs/notebooks/payment-api-latency-incident.json` into Grafana's Notebooks UI. It includes a timeline, root-cause analysis, and Prometheus panels for a 1,000-request baseline and a 1,000-request incident phase. The fixture is synthetic and repeatable; it is not production telemetry. The app also exposes live per-instance request/error counters and supports manual failure injection at `/inject?latency_ms=500&error_rate=10`.
+
+Cloud Run remains configured with `min-instances=0`. Grafana and Prometheus use ephemeral local storage, so notebook and time-series state can be lost when an instance is replaced or scales to zero. The deployment seeds the example notebook again on each deploy; export any edits you want to keep.
 
 ## Deploy
 
