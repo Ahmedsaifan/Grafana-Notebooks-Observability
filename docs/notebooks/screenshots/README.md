@@ -23,3 +23,13 @@ The dashboard shows elevated 5xx errors and latency while the fault is active, a
 The notebook records the PromQL evidence, root cause, mitigation, and follow-up action items for the same incident.
 
 ![INC-B notebook documenting the error spike and latency investigation](04-inc-b-error-spike-notebook.png)
+
+## Recovery setup
+
+The recovery runbook targets the `lab-vm` Compute Engine instance in `us-central1-a`.
+
+![Google Cloud VM instances page showing the running lab-vm instance in us-central1-a](05-lab-vm-instance.png)
+
+The Grafana admin credential is stored in Secret Manager under `lab-grafana-admin-password`; never share or screenshot the secret value itself.
+
+![Google Cloud Secret Manager listing the lab-grafana-admin-password secret without exposing its value](06-grafana-admin-secret.png)

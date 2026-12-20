@@ -19,6 +19,8 @@ gcloud compute ssh lab-vm --zone=us-central1-a --project=<PROJECT_ID>
 
 Run the remaining VM commands in that SSH session. Confirm the target and inspect the container and mount sources:
 
+![Google Cloud VM instances page showing the running lab-vm instance in us-central1-a](notebooks/screenshots/05-lab-vm-instance.png)
+
 ```bash
 hostname
 sudo docker ps -a --filter name=grafana
@@ -32,6 +34,8 @@ Confirm the container's mount to `/var/lib/grafana` (or its configured Grafana d
 ## 2. Restore the password file and start Grafana
 
 If `/run/lab/admin-password` is an empty directory, remove only that empty directory. `rmdir` will fail safely if it is not empty; investigate rather than recursively deleting it. Retrieve the current secret value directly into the expected file, then apply the required mode and start the existing container:
+
+![Google Cloud Secret Manager listing the lab-grafana-admin-password secret without exposing its value](notebooks/screenshots/06-grafana-admin-secret.png)
 
 ```bash
 sudo rmdir /run/lab/admin-password
