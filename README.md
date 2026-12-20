@@ -31,7 +31,7 @@ See `docs/grafana-recovery-runbook.md` for IAP tunnel setup (`localhost:3000`), 
 
 ## Grafana screenshots
 
-Browse the [notebook and dashboard screenshots](docs/notebooks/screenshots/README.md) for a visual walkthrough of the incident investigations.
+Browse the [notebook and dashboard screenshots](docs/notebooks/screenshots/) for a visual walkthrough of the incident investigations.
 
 ## Deploy
 
