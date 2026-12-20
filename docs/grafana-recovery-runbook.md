@@ -64,21 +64,26 @@ Starting the existing container preserves its configuration and `/var/lib/lab/gr
 
 ## 3. Reset admin credentials if needed
 
-If the current Secret Manager password does not authenticate, the existing SQLite database may still hold an older Grafana admin credential. Reset the database credential through Grafana's CLI, then synchronize the same new value to Secret Manager and the boot-time file. Keep shell tracing disabled. The prompt below does not echo the password, and CLI standard output is suppressed.
+If the current Secret Manager password does not authenticate, the existing SQLite database may still hold an older Grafana admin credential. Reset the database credential through Grafana's CLI, then synchronize the same new value to Secret Manager and the boot-time file. This subshell disables shell tracing, reads the password without echoing it, passes it to the container through an environment variable rather than a command argument, and clears the variable when finished.
 
 ```bash
-set +x
-read -rsp 'New Grafana password: ' NEW_PASSWORD; printf '\n'
-sudo docker exec grafana grafana cli admin reset-admin-password "$NEW_PASSWORD" >/dev/null
-printf '%s' "$NEW_PASSWORD" | gcloud secrets versions add lab-grafana-admin-password \
-  --project=<PROJECT_ID> --data-file=-
-sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
-printf '%s' "$NEW_PASSWORD" | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
-sudo chown 472:0 /var/lib/lab/secrets/admin-password
-sudo chmod 0400 /var/lib/lab/secrets/admin-password
-sudo chown 472:0 /var/lib/lab/secrets
-sudo chmod 0700 /var/lib/lab/secrets
-unset NEW_PASSWORD
+(
+  set +x
+  set -euo pipefail
+  read -rsp 'New Grafana password: ' NEW_PASSWORD
+  printf '\n'
+  export NEW_PASSWORD
+  trap 'unset NEW_PASSWORD' EXIT
+  sudo --preserve-env=NEW_PASSWORD docker exec -e NEW_PASSWORD grafana sh -c 'grafana cli admin reset-admin-password "$NEW_PASSWORD"' >/dev/null
+  printf '%s' "$NEW_PASSWORD" | gcloud secrets versions add lab-grafana-admin-password \
+    --project=<PROJECT_ID> --data-file=-
+  sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
+  printf '%s' "$NEW_PASSWORD" | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
+  sudo chown 472:0 /var/lib/lab/secrets/admin-password
+  sudo chmod 0400 /var/lib/lab/secrets/admin-password
+  sudo chown 472:0 /var/lib/lab/secrets
+  sudo chmod 0700 /var/lib/lab/secrets
+)
 ```
 
 The Grafana CLI updates the credential in the database; changing only the mounted file does not reset a password already stored there. The Secret Manager update adds a new version, and the file is synchronized so the next boot uses the same credential. Do not paste the password into a command, ticket, log, or screenshot.
