@@ -1,45 +1,38 @@
-# Grafana Notebooks SRE Stack on GCP
+# Grafana Notebooks Observability
 
-This repository deploys a disposable Grafana OSS/Prometheus incident investigation stack to GCP Cloud Run.
-The deployment workflow targets project `<PROJECT_ID>` in `us-central1`.
+## Primary deployment: Grafana on a Compute Engine VM
 
-The stack includes:
+The primary deployment documented here is Grafana running on the `e2-micro` Compute Engine VM `lab-vm` in `us-central1-a`. Access Grafana through an Identity-Aware Proxy (IAP) tunnel to `localhost:3000`; this does not expose a public Grafana endpoint.
 
-- Grafana OSS 13.3.0 with Notebooks and dashboard feature toggles
-- Prometheus with a 6-hour in-memory/ephemeral retention policy
-- An instrumented demo app with latency and error injection
-- GitHub Actions deployment using Workload Identity Federation
-- Scale-to-zero Cloud Run services in `us-central1`
-- A seeded Grafana Notebook with a repeatable, induced payment API incident and captured metrics
-
-Cloud Run's filesystem and services are ephemeral. Export Grafana Notebooks and Prometheus results to GitHub before teardown.
-
-## Sample incident investigation
-
-The deployment workflow seeds `docs/notebooks/payment-api-latency-incident.json` into Grafana's Notebooks UI, generates live baseline/incident/recovery HTTP traffic, and verifies Prometheus captured the incident counters before succeeding. The Notebook's panels query request counts and measured request durations from that run, not fixed example values. The induced incident is a controlled demo scenario, not production/customer telemetry. You can also inject failures manually with `/inject?phase=incident&latency_ms=350&error_rate=10`.
-
-Cloud Run remains configured with `min-instances=0`. Grafana and Prometheus use ephemeral local storage, so notebook and time-series state can be lost when an instance is replaced or scales to zero. Take your screenshots and export any notebook edits before teardown.
-
-## Grafana Notebooks
-
-This repository uses **Grafana Notebooks** to capture structured incident investigations alongside live Prometheus queries:
-
-- **INC-A — Memory Leak (`FAULT_MODE=memory_leak`):** Tracks sawtooth resident-memory growth, container restarts, and post-mitigation baseline stabilization.
-- **INC-B — Error & Latency Spike (`FAULT_MODE=errors_latency`):** Tracks `5xx` error ratio, `p95` latency, and request rate by status to separate application/dependency faults from memory leaks.
-
-See `docs/grafana-recovery-runbook.md` for IAP tunnel setup (`localhost:3000`), persistent mount notes, and admin recovery steps.
-
-## Grafana screenshots
-
-Browse the [notebook and dashboard screenshots](docs/notebooks/screenshots/) for a visual walkthrough of the incident investigations.
-
-## Deploy
-
-Follow [SETUP_GCP.md](SETUP_GCP.md). The deployment workflow is at [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
-The project's RM50 monthly billing alert is already configured; deployment does not create another budget.
-
-## Teardown
+From a workstation with `gcloud` access, start the tunnel and leave it running:
 
 ```bash
-PROJECT_ID="<gcp-project-id>" ./scripts/teardown_gcp.sh
+gcloud compute start-iap-tunnel lab-vm 3000 \
+  --local-host-port=127.0.0.1:3000 \
+  --zone=us-central1-a \
+  --project=<PROJECT_ID>
 ```
+
+Then open <http://localhost:3000>. For VM recovery, persistent mount details, and admin credential recovery, see the [Grafana recovery runbook](docs/grafana-recovery-runbook.md).
+
+Grafana's data is stored on the VM under `/var/lib/lab/grafana-data`. The admin password is retrieved from Secret Manager at boot and mounted from `/var/lib/lab/secrets/admin-password`. Never include the password itself in documentation, logs, or screenshots.
+
+## Notebooks and data backups
+
+The notebooks are the important, small artifacts to preserve. Prometheus time-series data is disposable and does not need to be backed up for this project.
+
+The recommended backup is to export Grafana notebooks into the repository under [`docs/notebooks/`](docs/notebooks/). The intended helper is `scripts/export-notebooks.sh`, but that script is **not currently present in this repository**; notebook export automation has not been run or verified here. The checked-in [notebook JSON](docs/notebooks/payment-api-latency-incident.json) is a repository artifact, not proof that a notebook is automatically seeded into a live Grafana instance.
+
+An occasional copy of Grafana's database may be useful for local recovery. Keep any database copy on your own computer: **do not commit `grafana-backup.db` or other Grafana database files to GitHub.** They can contain user data and hashed credentials.
+
+## Screenshots
+
+The [Grafana screenshots](docs/notebooks/screenshots/) show the notebook library, two incident investigations, dashboard, VM instance, and Secret Manager secret listing. They are visual evidence of the displayed UI, not automated deployment or recovery test results.
+
+## Not recommended: Cloud Run for persistent Grafana data
+
+This repository also contains Cloud Run deployment material, but Cloud Run's local filesystem is ephemeral and can be lost when an instance is replaced or scales to zero. Do not rely on it to preserve Grafana notebooks or database state. Prometheus data is disposable. Durable notebook persistence on Cloud Run has not been tested or established here; use the VM deployment for the primary setup.
+
+## What was not tested
+
+This README documents the observed VM/Grafana setup and the recommended operating practices. It does not claim that clean-room VM provisioning, automated notebook export, database restore, or reboot recovery has been tested end to end. Cloud Run persistence was not tested and is not recommended.
