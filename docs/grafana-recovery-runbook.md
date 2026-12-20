@@ -26,7 +26,7 @@ Run the remaining VM commands in that SSH session. Confirm the target and inspec
 ```bash
 hostname
 sudo docker ps -a --filter name=grafana
-sudo docker inspect grafana --format '{{range .Mounts}}{{printf "%s -> %s (type=%s)\\n" .Source .Destination .Type}}{{end}}'
+sudo docker inspect grafana --format '{{range .Mounts}}{{printf "%s -> %s (type=%s)\n" .Source .Destination .Type}}{{end}}'
 sudo ls -ld /var/lib/lab/secrets /var/lib/lab/secrets/admin-password
 sudo stat -c '%u:%g %a %F %n' /var/lib/lab/secrets /var/lib/lab/secrets/admin-password
 sudo ls -ld /var/lib/lab/grafana-data
@@ -45,9 +45,9 @@ set -o pipefail
 sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
 if sudo test -d /var/lib/lab/secrets/admin-password; then
   sudo rmdir /var/lib/lab/secrets/admin-password
-gfi
-gcloud secrets versions access latest \\
-  --secret=lab-grafana-admin-password \\
+fi
+gcloud secrets versions access latest \
+  --secret=lab-grafana-admin-password \
   --project=<PROJECT_ID> | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
 sudo chown 472:0 /var/lib/lab/secrets/admin-password
 sudo chmod 0400 /var/lib/lab/secrets/admin-password
@@ -57,7 +57,7 @@ sudo test -f /var/lib/lab/secrets/admin-password && sudo test ! -d /var/lib/lab/
 sudo stat -c '%u:%g %a %F %n' /var/lib/lab/secrets /var/lib/lab/secrets/admin-password
 sudo docker start grafana
 sudo docker ps --filter name=grafana
-sudo docker inspect grafana --format '{{range .Mounts}}{{printf "%s -> %s (type=%s)\\n" .Source .Destination .Type}}{{end}}'
+sudo docker inspect grafana --format '{{range .Mounts}}{{printf "%s -> %s (type=%s)\n" .Source .Destination .Type}}{{end}}'
 ```
 
 Starting the existing container preserves its configuration and `/var/lib/lab/grafana-data` mount. Do not use `docker rm`, remove the data directory, or start a replacement container.
@@ -70,7 +70,7 @@ If the current Secret Manager password does not authenticate, the existing SQLit
 set +x
 read -rsp 'New Grafana password: ' NEW_PASSWORD; printf '\n'
 sudo docker exec grafana grafana cli admin reset-admin-password "$NEW_PASSWORD" >/dev/null
-printf '%s' "$NEW_PASSWORD" | gcloud secrets versions add lab-grafana-admin-password \\
+printf '%s' "$NEW_PASSWORD" | gcloud secrets versions add lab-grafana-admin-password \
   --project=<PROJECT_ID> --data-file=-
 sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
 printf '%s' "$NEW_PASSWORD" | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
@@ -88,9 +88,9 @@ The Grafana CLI updates the credential in the database; changing only the mounte
 From a workstation, in a separate terminal, start the IAP tunnel and leave it running:
 
 ```bash
-gcloud compute start-iap-tunnel lab-vm 3000 \\
-  --local-host-port=127.0.0.1:3000 \\
-  --zone=us-central1-a \\
+gcloud compute start-iap-tunnel lab-vm 3000 \
+  --local-host-port=127.0.0.1:3000 \
+  --zone=us-central1-a \
   --project=<PROJECT_ID>
 ```
 
