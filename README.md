@@ -20,6 +20,10 @@ The deployment workflow seeds `docs/notebooks/payment-api-latency-incident.json`
 
 Cloud Run remains configured with `min-instances=0`. Grafana and Prometheus use ephemeral local storage, so notebook and time-series state can be lost when an instance is replaced or scales to zero. Take your screenshots and export any notebook edits before teardown.
 
+## Grafana screenshots
+
+Browse the [notebook and dashboard screenshots](docs/notebooks/screenshots/README.md) for a visual walkthrough of the incident investigations.
+
 ## Deploy
 
 Follow [SETUP_GCP.md](SETUP_GCP.md). The deployment workflow is at [.github/workflows/deploy.yml](.github/workflows/deploy.yml).

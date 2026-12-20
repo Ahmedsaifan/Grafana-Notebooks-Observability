@@ -1,3 +1,25 @@
 # Grafana Screenshots
 
-Add screenshots of the project’s Grafana notebooks and dashboards to this directory. Use descriptive filenames (for example, `payment-api-latency-dashboard.png`) so they can be referenced clearly in the project documentation.
+These screenshots show the Grafana notebooks and dashboard used to investigate two controlled demo incidents. The metrics are from the project’s instrumented demo app, not production or customer telemetry.
+
+## Notebook library
+
+The Grafana Notebooks page contains both incident investigations.
+
+![Grafana Notebooks page listing the INC-A memory leak and INC-B error spike and latency investigations](01-notebooks-overview.png)
+
+## INC-A: memory leak
+
+The notebook plots resident memory during the injected memory leak, supporting the investigation of repeated application restarts.
+
+![INC-A notebook showing memory growth during the injected memory leak](02-inc-a-memory-leak-notebook.png)
+
+## INC-B: error spike and latency
+
+The dashboard shows elevated 5xx errors and latency while the fault is active, alongside request rate and memory panels.
+
+![INC-B incident dashboard showing elevated 5xx error ratio and latency](03-inc-b-incident-dashboard.png)
+
+The notebook records the PromQL evidence, root cause, mitigation, and follow-up action items for the same incident.
+
+![INC-B notebook documenting the error spike and latency investigation](04-inc-b-error-spike-notebook.png)
