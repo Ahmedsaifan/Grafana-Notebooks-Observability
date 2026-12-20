@@ -6,7 +6,7 @@ Use this runbook to recover Grafana on the Compute Engine VM `lab-vm` in zone `u
 
 The previous setup used volatile `/run/lab/admin-password`. After a reboot, that path could be recreated as an empty directory instead of the expected password file, causing Docker's bind mount to `/run/secrets/admin-password` to fail. The VM has a separate Grafana container from the Cloud Run service, so confirm that recovery commands target `lab-vm`.
 
-The current boot configuration in `deploy/gcp-vm/startup.sh` retrieves the secret from Secret Manager at each boot and writes it to `/var/lib/lab/secrets/admin-password`. The file is owned by UID `472`, GID `0`, with mode `0400`; its parent directory `/var/lib/lab/secrets` is mode `0700`. Grafana's database is stored separately at `/var/lib/lab/grafana-data`. Keep this persistent data intact; do not remove or recreate it during recovery. Grafana may retain an older admin password in its SQLite database even when the Secret Manager value and mounted file have changed.
+The current VM startup configuration retrieves the secret from Secret Manager at each boot and writes it to `/var/lib/lab/secrets/admin-password`. The file is owned by UID `472`, GID `0`, with mode `0400`; its parent directory `/var/lib/lab/secrets` has mode `0700`. Grafana's database is stored separately at `/var/lib/lab/grafana-data`. Keep this persistent data intact; do not remove or recreate it during recovery. Grafana may retain an older admin password in its SQLite database even when the Secret Manager value and mounted file have changed.
 
 Never print or log the password. Do not use shell tracing (`set -x`), `cat`, or commands that display the file contents. The commands below transfer the secret directly without displaying it.
 
@@ -32,17 +32,17 @@ sudo stat -c '%u:%g %a %F %n' /var/lib/lab/secrets /var/lib/lab/secrets/admin-pa
 sudo ls -ld /var/lib/lab/grafana-data
 ```
 
-Confirm the container mounts `/var/lib/lab/secrets/admin-password` at `/run/secrets/admin-password` and that the Grafana data mount maps `/var/lib/lab/grafana-data` to its data directory. The host password path must be a regular file owned by `472:0`, mode `400`, under a directory owned by UID `472` with mode `700`. If the container does not exist or mount sources differ, stop and inspect the VM deployment configuration rather than creating a container with guessed options.
+Confirm the container mounts `/var/lib/lab/secrets/admin-password` at `/run/secrets/admin-password` and that the Grafana data mount maps `/var/lib/lab/grafana-data` to its data directory. The host password path must be a regular file owned by `472:0`, mode `400`, under a directory with mode `700`. If the container does not exist or mount sources differ, stop and inspect the VM deployment configuration rather than creating a container with guessed options.
 
 ## 2. Restore the secret file and start Grafana
 
-The startup script normally retrieves the secret at each boot. If the file is absent, has incorrect ownership or permissions, or needs to be refreshed, recreate it from Secret Manager without printing its contents. If the password path is an empty directory, remove only that empty directory with `rmdir`; if it is non-empty, investigate instead of deleting it recursively.
+The VM startup configuration normally retrieves the secret at each boot. If the file is absent, has incorrect ownership or permissions, or needs to be refreshed, recreate it from Secret Manager without printing its contents. If the password path is an empty directory, remove only that empty directory with `rmdir`; if it is non-empty, investigate instead of deleting it recursively.
 
 ![Google Cloud Secret Manager listing the lab-grafana-admin-password secret without exposing its value](notebooks/screenshots/06-grafana-admin-secret.png)
 
 ```bash
-set -o pipefail
-sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
+set -euo pipefail
+sudo install -d -m 0700 /var/lib/lab/secrets
 if sudo test -d /var/lib/lab/secrets/admin-password; then
   sudo rmdir /var/lib/lab/secrets/admin-password
 fi
@@ -51,7 +51,6 @@ gcloud secrets versions access latest \
   --project=<PROJECT_ID> | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
 sudo chown 472:0 /var/lib/lab/secrets/admin-password
 sudo chmod 0400 /var/lib/lab/secrets/admin-password
-sudo chown 472:0 /var/lib/lab/secrets
 sudo chmod 0700 /var/lib/lab/secrets
 sudo test -f /var/lib/lab/secrets/admin-password && sudo test ! -d /var/lib/lab/secrets/admin-password
 sudo stat -c '%u:%g %a %F %n' /var/lib/lab/secrets /var/lib/lab/secrets/admin-password
@@ -77,11 +76,10 @@ If the current Secret Manager password does not authenticate, the existing SQLit
   sudo --preserve-env=NEW_PASSWORD docker exec -e NEW_PASSWORD grafana sh -c 'grafana cli admin reset-admin-password "$NEW_PASSWORD"' >/dev/null
   printf '%s' "$NEW_PASSWORD" | gcloud secrets versions add lab-grafana-admin-password \
     --project=<PROJECT_ID> --data-file=-
-  sudo install -d -o 472 -g 0 -m 0700 /var/lib/lab/secrets
+  sudo install -d -m 0700 /var/lib/lab/secrets
   printf '%s' "$NEW_PASSWORD" | sudo tee /var/lib/lab/secrets/admin-password >/dev/null
   sudo chown 472:0 /var/lib/lab/secrets/admin-password
   sudo chmod 0400 /var/lib/lab/secrets/admin-password
-  sudo chown 472:0 /var/lib/lab/secrets
   sudo chmod 0700 /var/lib/lab/secrets
 )
 ```
