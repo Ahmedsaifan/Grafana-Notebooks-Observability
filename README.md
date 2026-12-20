@@ -20,6 +20,15 @@ The deployment workflow seeds `docs/notebooks/payment-api-latency-incident.json`
 
 Cloud Run remains configured with `min-instances=0`. Grafana and Prometheus use ephemeral local storage, so notebook and time-series state can be lost when an instance is replaced or scales to zero. Take your screenshots and export any notebook edits before teardown.
 
+## Grafana Notebooks
+
+This repository uses **Grafana Notebooks** to capture structured incident investigations alongside live Prometheus queries:
+
+- **INC-A — Memory Leak (`FAULT_MODE=memory_leak`):** Tracks sawtooth resident-memory growth, container restarts, and post-mitigation baseline stabilization.
+- **INC-B — Error & Latency Spike (`FAULT_MODE=errors_latency`):** Tracks `5xx` error ratio, `p95` latency, and request rate by status to separate application/dependency faults from memory leaks.
+
+See `docs/grafana-recovery-runbook.md` for IAP tunnel setup (`localhost:3000`), persistent mount notes, and admin recovery steps.
+
 ## Grafana screenshots
 
 Browse the [notebook and dashboard screenshots](docs/notebooks/screenshots/README.md) for a visual walkthrough of the incident investigations.
