@@ -1,48 +1,29 @@
-# Repository instructions for AI assistants (GitHub Copilot, Gemini, others)
+# Repository instructions
 
-These rules apply to every change in this repository. If a request conflicts with a rule here, stop and ask instead of working around it.
+This repository implements one and only one verified architecture.
 
-## What this repository is
+## Required architecture
 
-A hardened Grafana OSS 13.3.0 + Prometheus incident lab for Kubernetes, plus a small Python `demo-app`.
+- GCP Compute Engine VM `lab-vm` (`e2-micro`, `us-central1-a`).
+- Docker containers for Grafana OSS 13.3.0, Prometheus, `demo-app`, and `loadgen`.
+- Grafana persistence at `/var/lib/lab/grafana-data`; Prometheus data at `/var/lib/lab/prometheus-data` (24h retention).
+- Access strictly via IAP TCP forwarding to `127.0.0.1:3000`.
+- Admin password in GCP Secret Manager secret `lab-grafana-admin-password`.
+- `deploy/gcp-vm/` is the only deployment and incident automation path.
 
-- Grafana and Prometheus run on **Kubernetes** (`manifests/`), never on Cloud Run.
-- Only `demo-app` is deployed to **GCP Cloud Run** (`.github/workflows/deploy.yml`, guide in `docs/gcp-free-tier-deploy.md`).
+## Incident facts
 
-## Hard cost limits (GCP Always Free). Never change these
+- INC-A: `FAULT_MODE=memory_leak`, sawtooth RSS growth, OOM restarts at the 128 MiB limit.
+- INC-B: `FAULT_MODE=errors_latency`, approximately 36% `5xx`, approximately 2.5s p95 latency, flat memory.
 
-| Setting | Required value |
-|---|---|
-| Region | `us-central1` (or `us-east1`, `us-west1`) |
-| `--min-instances` | `0` (an idle minimum instance is billed) |
-| `--max-instances` | `1` or `2`, never higher |
-| CPU billing | request-based: `--cpu-throttling`, never `--no-cpu-throttling` |
-| `--no-cpu-boost` | keep |
-| Size | 1 vCPU, 256 MiB for `demo-app` |
+Use `deploy/gcp-vm/vm-incident.sh A`, `B`, or `none` for incident control and recovery.
 
-Do not add: Cloud SQL, Cloud NAT, load balancers, static IPs, VPC connectors, Cloud Build, Container Scanning, or `gcloud run deploy --source`.
-If a task seems to need one of these, say so and propose a free alternative.
+## Prohibitions and secrets
 
-## Security rules
+- Do not introduce AWS, EKS, Kubernetes, Cloud Run, Terraform infrastructure, or alternate architectures.
+- Never commit passwords, tokens, keys, project IDs, or project numbers; use `<PROJECT_ID>` and `<PROJECT_NUMBER>`.
 
-- **No secrets in the repository**: no passwords, tokens, keys, or `.env` files, not even as examples. Use GitHub repository variables for identifiers, Secret Manager for secrets (`--set-secrets`), and Kubernetes Secrets created out-of-band.
-- **No service-account keys.** GitHub Actions authenticates with Workload Identity Federation only.
-- Do not widen IAM. The deploy account holds `roles/run.developer`, `roles/artifactregistry.writer` on one repository, and `roles/iam.serviceAccountUser` on the runtime account. Do not add `allUsers`, `Owner`, or `Editor`.
-- Containers run as non-root, with `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, all capabilities dropped and `seccompProfile: RuntimeDefault`. The `monitoring` and `workloads` namespaces enforce Pod Security `restricted`.
-- Keep default-deny NetworkPolicies. Only add narrow allow rules.
-- Never print or paste a credential into a comment, a log line or a chat.
+## Validation
 
-## Cloud Run specifics
-
-- Cloud Run reserves URL paths ending in `z` (for example `/healthz`). Use `/health` for Cloud Run probes and smoke tests.
-- Grafana keeps sessions and notebooks in its own database. On Cloud Run that is a per-instance temporary disk, so **more than one instance causes random logouts**. Do not raise instances to fix it.
-
-## Working style
-
-- Make one focused change at a time and say which file you changed.
-- Finish each task with a check, and show its output:
-  - YAML: `python3 -c "import yaml,sys; list(yaml.safe_load_all(open(sys.argv[1])))" FILE`
-  - Shell: `bash -n scripts/FILE.sh`
-  - Manifests: `kubectl kustomize manifests/` and `kubectl kustomize demo-app/k8s`
-  - Deploy settings: `gcloud run services describe SERVICE --region REGION` and confirm min 0 / max <= 2
-- Do not claim something works unless you ran it. Say "not tested" otherwise.
+- Run `bash -n` on shell scripts and validate JSON/YAML/Markdown links.
+- Never claim live VM behavior from static checks alone.

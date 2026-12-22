@@ -33,9 +33,9 @@ LATENCY_JITTER_MS = float(os.getenv("LATENCY_JITTER_MS", "300"))
 
 VALID_MODES = ("none", "memory_leak", "errors_latency")
 KNOWN_PATHS = ("/", "/work")  # anything else is labelled "other" to bound label cardinality
-# Probe endpoints, never counted in metrics. Kubernetes uses /healthz; Cloud Run reserves paths
+# Probe endpoints, never counted in metrics.
 # ending in "z" at its frontend (public requests to /healthz never reach the container), so
-# Cloud Run probes and smoke tests use /health.
+# Health probes and smoke tests use /health.
 HEALTH_PATHS = ("/health", "/healthz")
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)
 
