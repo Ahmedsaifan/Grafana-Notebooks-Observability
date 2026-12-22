@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Keeps the actions used in .github/workflows current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # Keeps the demo-app base image current.
+  - package-ecosystem: docker
+    directory: /demo-app
+    schedule:
+      interval: weekly

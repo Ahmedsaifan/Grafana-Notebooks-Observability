@@ -1,0 +1,55 @@
+# Steady background traffic (~10 req/s) so the request, error and latency metrics always have data.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: workloads
+  labels:
+    app.kubernetes.io/name: loadgen
+    app.kubernetes.io/part-of: evidence-first-sre-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: loadgen
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: loadgen
+        app.kubernetes.io/part-of: evidence-first-sre-lab
+    spec:
+      serviceAccountName: demo-app
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loadgen
+          image: demo-app:0.1.0 # same image, different mode
+          args: ["loadgen"]
+          env:
+            - name: TARGET_URL
+              value: http://demo-app.workloads.svc.cluster.local:8080
+            - name: RATE_RPS
+              value: "10"
+            - name: WORKERS
+              value: "4"
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault

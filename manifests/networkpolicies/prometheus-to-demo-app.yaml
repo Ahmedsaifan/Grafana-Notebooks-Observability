@@ -1,0 +1,26 @@
+# Prometheus -> demo-app :8080 (cross-namespace). The matching ingress rule lives in the workloads
+# namespace: see demo-app/k8s/networkpolicies.yaml (demo-app-ingress).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-egress-to-demo-app
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: evidence-first-sre-lab
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: workloads
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: demo-app
+      ports:
+        - protocol: TCP
+          port: 8080

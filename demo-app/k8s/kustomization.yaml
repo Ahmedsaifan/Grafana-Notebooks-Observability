@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - loadgen.yaml
+  - networkpolicies.yaml
+# Point both workloads at the image you pushed to private ECR (see demo-app/README.md).
+images:
+  - name: demo-app
+    newName: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/demo-app # REPLACE
+    newTag: "0.1.0"
