@@ -15,8 +15,8 @@ Real screenshots of the two incidents investigated on the e2-micro VM with Grafa
 
 | Incident | Dashboard | Notebook |
 |---|---|---|
-| **INC-A** memory leak (OOM restart loop), [write-up](docs/worked-example-memory-leak.md) | ![INC-A dashboard](docs/images/inc-a-dashboard.png) | ![INC-A notebook](docs/images/inc-a-notebook.png) |
-| **INC-B** HTTP 500 spike and latency, [write-up](docs/worked-example-errors-latency.md) | ![INC-B dashboard](docs/images/inc-b-dashboard.png) | ![INC-B notebook](docs/images/inc-b-notebook.png) |
+| **INC-A** memory leak (OOM restart loop), [write-up](docs/worked-example-memory-leak.md) | ![Incident overview dashboard](docs/images/incident-dashboard.png) | ![INC-A notebook](docs/images/inc-a-notebook.png) |
+| **INC-B** HTTP 500 spike and latency, [write-up](docs/worked-example-errors-latency.md) | ![Incident overview dashboard](docs/images/incident-dashboard.png) | ![INC-B notebook](docs/images/inc-b-notebook.png) |
 
 ---
 
@@ -317,6 +317,7 @@ Grafana and Prometheus run on Kubernetes, or on the free GCP VM ([ADR 0004](docs
 ```text
 evidence-first-sre-lab/
 ├── README.md
+├── PROJECT_SPEC.md
 ├── .gitignore, .gitattributes
 ├── manifests/                 # Kubernetes manifests (Kustomize); see manifests/README.md
 │   ├── base/                  # monitoring namespace (PSA restricted), encrypted StorageClass
@@ -344,9 +345,11 @@ evidence-first-sre-lab/
 │   ├── adr/                   # architecture decision records 0001 to 0004
 │   ├── images/                # README screenshots (inc-a-*, inc-b-*)
 │   ├── notebooks/exports/     # target of scripts/export-notebooks.sh (empty until you run it)
+│   ├── notebooks/screenshots/ # VM lab screenshots, when restored
+│   ├── grafana-recovery-runbook.md
 │   └── postmortems/           # where the template writes finished postmortems (empty placeholder)
+├── legacy/                    # previous Cloud Run implementation
 └── .github/
-    ├── workflows/             # security-scan.yml, deploy.yml (Cloud Run demo-app, skipped unless GCP_PROJECT_ID is set)
     ├── dependabot.yml
     └── copilot-instructions.md
 ```

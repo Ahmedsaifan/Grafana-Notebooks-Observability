@@ -49,6 +49,6 @@ Local: `scripts/cleanup.sh --local --yes` and `k3d cluster delete evidence-lab`.
 
 ## 8. Reference them in the README
 ```markdown
-![Notebook investigating a memory leak](docs/images/inc-a-notebook.png)
-Full write-up: [docs/worked-example-memory-leak.md](docs/worked-example-memory-leak.md). Lab-generated traffic, real Prometheus measurements.
+![Notebook investigating a memory leak](images/inc-a-notebook.png)
+Full write-up: [worked-example-memory-leak.md](worked-example-memory-leak.md). Lab-generated traffic, real Prometheus measurements.
 ```
