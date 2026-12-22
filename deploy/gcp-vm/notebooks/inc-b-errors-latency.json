@@ -1,0 +1,240 @@
+{
+  "metadata": {
+    "name": "inc-b-errors-latency"
+  },
+  "spec": {
+    "title": "INC-B error spike and latency",
+    "description": "Lab incident: demo-app HTTP 500 spike plus high latency.",
+    "tags": [
+      "incident",
+      "lab",
+      "sre"
+    ],
+    "timeSettings": {
+      "from": "2026-12-20T10:40:00.000Z",
+      "to": "2026-12-20T11:05:00.000Z",
+      "timezone": "utc",
+      "autoRefresh": "",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "elements": {
+      "summary": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## INC-B: HTTP 500 spike and latency\n\nWhy did users get errors and slow responses between 10:46 and 10:57 UTC on 2026-12-20?\n\n**Window:** 2026-12-20 10:46:24Z to about 10:56:33Z, printed by `vm-incident.sh B`. The notebook range is 10:40 to 11:05 UTC so recovery is visible too.\n\nControlled lab exercise on the e2-micro VM, not production data."
+            }
+          }
+        }
+      },
+      "latency": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "p95 request latency",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"demo-app\"}[1m])))"
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.0",
+            "spec": {
+              "options": {},
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "errors": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "5xx error ratio",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "(sum(rate(http_requests_total{job=\"demo-app\",status=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_requests_total{job=\"demo-app\"}[1m]))"
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.0",
+            "spec": {
+              "options": {},
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percentunit"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "root-cause": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Root cause\n\nThe fault was injected on purpose (`FAULT_MODE=errors_latency`). About 40% of requests returned HTTP 500 and the others took longer. Memory stayed flat, which rules out the memory leak from INC-A."
+            }
+          }
+        }
+      },
+      "mitigation": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Mitigation\n\n`demo-app` was restarted with `FAULT_MODE=none` at about 10:56:33Z. The error ratio dropped to 0 and p95 latency returned to about 0.05 s."
+            }
+          }
+        }
+      },
+      "actions": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Action items\n\n- Alert when the 5xx ratio is above 5% for 5 minutes.\n- Alert when p95 latency is above 500 ms for 5 minutes.\n- Add an availability SLO."
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "NotebookLayout",
+      "spec": {
+        "cells": [
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "summary"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "latency"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "errors"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "root-cause"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "mitigation"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "actions"
+              },
+              "source": "user"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

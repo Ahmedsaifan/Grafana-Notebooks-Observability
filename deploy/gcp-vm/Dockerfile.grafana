@@ -1,0 +1,7 @@
+# Grafana with the repo's hardened grafana.ini, a Prometheus datasource and an incident
+# dashboard baked in. Build from the repository root:
+#   docker build -f deploy/gcp-vm/Dockerfile.grafana -t grafana-lab .
+FROM grafana/grafana:13.3.0
+COPY --chown=472:0 manifests/grafana/grafana.ini /etc/grafana/grafana.ini
+COPY --chown=472:0 deploy/gcp-vm/grafana/provisioning/ /etc/grafana/provisioning/
+COPY --chown=472:0 deploy/gcp-vm/grafana/dashboards/ /etc/grafana/dashboards/

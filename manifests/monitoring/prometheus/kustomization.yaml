@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - serviceaccount.yaml
+  - service.yaml
+  - statefulset.yaml
+# Generated ConfigMaps get a content hash in their name, so any change rolls the StatefulSet.
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus.yml
+      - rules.yml
+  - name: prometheus-settings
+    literals:
+      # Edit these to change retention (e.g. 24h to demo expiry, 15d for longer history).
+      # Keep retention.size below the PVC size (5Gi) to leave room for the WAL and compaction.
+      - PROM_RETENTION=24h
+      - PROM_RETENTION_SIZE=4GB

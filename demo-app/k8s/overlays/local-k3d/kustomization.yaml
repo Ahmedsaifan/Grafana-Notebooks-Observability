@@ -1,0 +1,23 @@
+# Local validation overlay: run the locally built image instead of the ECR image.
+#   docker build -t demo-app:0.1.0 demo-app
+#   k3d image import demo-app:0.1.0 -c evidence-lab
+#   kubectl apply -k demo-app/k8s/overlays/local-k3d
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../..
+patches:
+  - target:
+      kind: Deployment
+      name: demo-app
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: demo-app:0.1.0
+  - target:
+      kind: Deployment
+      name: loadgen
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: demo-app:0.1.0

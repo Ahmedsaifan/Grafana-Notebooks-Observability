@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: evidence-first-sre-lab
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: gp3-kms
+  resources:
+    requests:
+      storage: 2Gi

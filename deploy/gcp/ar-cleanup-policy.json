@@ -1,0 +1,17 @@
+[
+  {
+    "name": "keep-newest-3",
+    "action": { "type": "Keep" },
+    "mostRecentVersions": { "keepCount": 3 }
+  },
+  {
+    "name": "delete-untagged",
+    "action": { "type": "Delete" },
+    "condition": { "tagState": "untagged" }
+  },
+  {
+    "name": "delete-older-than-7-days",
+    "action": { "type": "Delete" },
+    "condition": { "olderThan": "604800s" }
+  }
+]

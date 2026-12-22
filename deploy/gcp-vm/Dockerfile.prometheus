@@ -1,0 +1,5 @@
+# Prometheus with the VM scrape config baked in. Build from the repository root:
+#   docker build -f deploy/gcp-vm/Dockerfile.prometheus -t prometheus-lab .
+FROM quay.io/prometheus/prometheus:v3.5.0
+COPY deploy/gcp-vm/prometheus/prometheus.yml /etc/prometheus/prometheus.yml
+COPY manifests/monitoring/prometheus/rules.yml /etc/prometheus/rules.yml

@@ -1,0 +1,37 @@
+# Secrets and credentials
+.env
+*.pem
+*.key
+kubeconfig*
+*.kubeconfig
+
+# Terraform (this repo keeps notes only, but never commit state)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local scratch and logs
+*.log
+scratch/
+
+# Grafana and Prometheus data: never commit databases or backups
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+grafana-backup*
+grafana-data/
+prometheus-data/
+*.tar.gz

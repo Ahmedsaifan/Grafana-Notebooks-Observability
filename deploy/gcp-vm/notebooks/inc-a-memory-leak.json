@@ -1,0 +1,256 @@
+{
+  "metadata": {
+    "name": "inc-a-memory-leak"
+  },
+  "spec": {
+    "title": "INC-A memory leak",
+    "description": "Lab incident: demo-app memory leak causing an OOMKilled restart loop.",
+    "tags": [
+      "incident",
+      "lab",
+      "sre"
+    ],
+    "timeSettings": {
+      "from": "2026-12-19T19:10:00.000Z",
+      "to": "2026-12-19T19:40:00.000Z",
+      "timezone": "utc",
+      "autoRefresh": "",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "elements": {
+      "summary": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## INC-A: memory leak\n\nWhy did `demo-app` restart repeatedly between 19:24 and 19:35 UTC on 2026-12-19?\n\n**Window:** 2026-12-19 19:24:28Z to 19:34:37Z, printed by `vm-incident.sh A`. The notebook range is 19:10 to 19:40 UTC so the healthy periods before and after are visible.\n\nControlled lab exercise on the e2-micro VM, not production data."
+            }
+          }
+        }
+      },
+      "memory": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Memory vs container limit",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "process_resident_memory_bytes{job=\"demo-app\"}"
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "B",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "demo_app_memory_limit_bytes{job=\"demo-app\"}"
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.0",
+            "spec": {
+              "options": {},
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "bytes"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "restarts": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "Restarts in the last 5 minutes",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "changes(process_start_time_seconds{job=\"demo-app\"}[5m])"
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.0",
+            "spec": {
+              "options": {},
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "root-cause": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Root cause\n\nThe fault was injected on purpose (`FAULT_MODE=memory_leak`). Memory grew about 2 MiB per second until it reached the 128 MiB limit, the container was OOM-killed and restarted, and this repeated for about ten minutes."
+            }
+          }
+        }
+      },
+      "mitigation": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Mitigation\n\n`demo-app` was restarted with `FAULT_MODE=none` at 19:34:37Z. Memory returned to about 25 MB and stayed flat."
+            }
+          }
+        }
+      },
+      "actions": {
+        "kind": "Cell",
+        "spec": {
+          "content": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Action items\n\n- Alert when memory is above 90% of the limit for 2 minutes.\n- Alert on more than 2 restarts in 10 minutes.\n- Fix the allocation path that holds memory."
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "NotebookLayout",
+      "spec": {
+        "cells": [
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "summary"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "memory"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "restarts"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "root-cause"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "mitigation"
+              },
+              "source": "user"
+            }
+          },
+          {
+            "kind": "NotebookLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "actions"
+              },
+              "source": "user"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

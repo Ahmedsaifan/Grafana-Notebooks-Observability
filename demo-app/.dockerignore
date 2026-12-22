@@ -1,0 +1,13 @@
+# Keep the build context (and so the image and registry storage) minimal.
+# Build context is the demo-app/ directory.
+k8s/
+*.md
+.dockerignore
+Dockerfile
+__pycache__/
+*.pyc
+.git
+.github
+.venv
+*.log
+.env
