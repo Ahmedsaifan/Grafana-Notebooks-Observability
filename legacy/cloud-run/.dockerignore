@@ -1,8 +1,0 @@
-.git
-.github
-docs
-terraform-notes
-manifests
-*.md
-*.log
-!SETUP_GCP.md

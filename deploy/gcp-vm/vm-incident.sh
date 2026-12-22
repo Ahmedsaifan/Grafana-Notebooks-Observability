@@ -7,7 +7,7 @@
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
-[ -n "$PROJECT_ID" ] || { echo "No project set. Run: gcloud config set project psychic-expanse-250307" >&2; exit 1; }
+[ -n "$PROJECT_ID" ] || { echo "No project set. Run: gcloud config set project <PROJECT_ID>" >&2; exit 1; }
 ZONE="${ZONE:-us-central1-a}"
 VM_NAME="${VM_NAME:-lab-vm}"
 DURATION=600
