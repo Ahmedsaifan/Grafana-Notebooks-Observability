@@ -19,7 +19,7 @@ ADMIN_SECRET="${ADMIN_SECRET:-lab-grafana-admin-password}"
 NETWORK="${NETWORK:-default}"
 DRY_RUN="${DRY_RUN:-0}"
 
-[ -n "$PROJECT_ID" ] || { echo "Set PROJECT_ID or run: gcloud config set project ID" >&2; exit 1; }
+[ -n "$PROJECT_ID" ] || { echo "Set PROJECT_ID or run: gcloud config set project <PROJECT_ID>" >&2; exit 1; }
 case "$REGION" in us-central1|us-east1|us-west1) ;; *) echo "Free e2-micro needs us-central1, us-east1 or us-west1" >&2; exit 1 ;; esac
 case "$ZONE" in "$REGION"-*) ;; *) echo "ZONE must be inside REGION" >&2; exit 1 ;; esac
 
@@ -112,9 +112,9 @@ fi
 cat <<EOT
 
 Done. Check it:
-  gcloud compute ssh $VM_NAME --zone $ZONE --project $PROJECT_ID --tunnel-through-iap --command "sudo docker ps --format '{{.Names}} {{.Status}}'; free -m"
+  gcloud compute ssh "$VM_NAME" --zone "$ZONE" --project "$PROJECT_ID" --tunnel-through-iap --command "sudo docker ps --format '{{.Names}} {{.Status}}'; free -m"
 Open Grafana from a machine with gcloud and a browser (not from Cloud Shell):
-  gcloud compute start-iap-tunnel $VM_NAME 3000 --local-host-port=localhost:3000 --zone $ZONE --project $PROJECT_ID
+  gcloud compute start-iap-tunnel "$VM_NAME" 3000 --local-host-port=localhost:3000 --zone "$ZONE" --project "$PROJECT_ID"
   then browse to http://localhost:3000   (user: admin)
 Read the password in the Cloud Console: Security > Secret Manager > $ADMIN_SECRET > latest > View secret value.
 EOT

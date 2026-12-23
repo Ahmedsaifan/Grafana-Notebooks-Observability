@@ -1,10 +1,10 @@
 # Grafana recovery runbook
 
-Use this runbook to recover Grafana on the Compute Engine VM `lab-vm` in zone `us-central1-a` after a reboot. These steps target the VM only; they do not target the Cloud Run Grafana service. Confirm the active GCP project before running commands and substitute `<PROJECT_ID>` for the project ID. The operator needs permission to SSH to the VM and access the `lab-grafana-admin-password` Secret Manager secret.
+Use this runbook to recover Grafana on the Compute Engine VM `lab-vm` in zone `us-central1-a` after a reboot. These steps target the VM only. Confirm the active GCP project before running commands and substitute `<PROJECT_ID>` for the project ID. The operator needs permission to SSH to the VM and access the `lab-grafana-admin-password` Secret Manager secret.
 
 ## Root cause and current setup
 
-The previous setup used volatile `/run/lab/admin-password`. After a reboot, that path could be recreated as an empty directory instead of the expected password file, causing Docker's bind mount to `/run/secrets/admin-password` to fail. The VM has a separate Grafana container from the Cloud Run service, so confirm that recovery commands target `lab-vm`.
+The previous setup used volatile `/run/lab/admin-password`. After a reboot, that path could be recreated as an empty directory instead of the expected password file, causing Docker's bind mount to `/run/secrets/admin-password` to fail. Confirm that recovery commands target `lab-vm`.
 
 The current VM startup configuration retrieves the secret from Secret Manager at each boot and writes it to `/var/lib/lab/secrets/admin-password`. The file is owned by UID `472`, GID `0`, with mode `0400`; its parent directory `/var/lib/lab/secrets` has mode `0700`. Grafana's database is stored separately at `/var/lib/lab/grafana-data`. Keep this persistent data intact; do not remove or recreate it during recovery. Grafana may retain an older admin password in its SQLite database even when the Secret Manager value and mounted file have changed.
 
@@ -88,7 +88,7 @@ From a workstation, in a separate terminal, start the IAP tunnel and leave it ru
 
 ```bash
 gcloud compute start-iap-tunnel lab-vm 3000 \
-  --local-host-port=127.0.0.1:3000 \
+  --local-host-port=localhost:3000 \
   --zone=us-central1-a \
   --project=<PROJECT_ID>
 ```

@@ -1,4 +1,4 @@
-# Build somewhere with internet access and push to a private registry (ECR or Artifact Registry).
+# Built in Cloud Shell and streamed to the VM with docker load (see deploy/gcp-vm/setup-vm.sh).
 # Single stage on purpose: the app is one standard-library Python file with no dependencies.
 FROM python:3.15-slim
 

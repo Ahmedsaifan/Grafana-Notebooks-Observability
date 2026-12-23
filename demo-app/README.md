@@ -7,7 +7,7 @@ A dependency-free Python service for the incident lab. It exposes Prometheus met
 | Path | Purpose |
 |---|---|
 | `/`, `/work` | Simulated work (5-50 ms healthy). Faults apply here |
-| `/healthz`, `/health` | Probe endpoints, not counted in metrics. Kubernetes uses `/healthz`. Cloud Run reserves paths ending in `z`, so use `/health` there |
+| `/healthz`, `/health` | Health probes, not counted in metrics |
 | `/metrics` | Prometheus exposition |
 
 ## Metrics
@@ -17,42 +17,28 @@ A dependency-free Python service for the incident lab. It exposes Prometheus met
 | `http_requests_total{method,path,status}` | counter | 5xx errors are the `status=~"5.."` series |
 | `http_request_duration_seconds_bucket{path,le}` | histogram | buckets 5 ms to 10 s |
 | `process_resident_memory_bytes` | gauge | process RSS |
-| `demo_app_memory_limit_bytes` | gauge | cgroup limit (128Mi in the manifest) |
+| `demo_app_memory_limit_bytes` | gauge | cgroup limit (128 MiB, set by `docker run --memory 128m` in `deploy/gcp-vm/startup.sh`) |
 | `demo_app_fault_active{mode}` | gauge | which fault the process started with |
 | `process_start_time_seconds` | gauge | changes on every restart |
 
 ## Fault scenarios
 
-Faults are chosen at process start through environment variables, so they survive restarts. `scripts/trigger-incident.sh` flips them with `kubectl set env`.
+Faults are chosen at process start through environment variables, so they survive restarts. `deploy/gcp-vm/vm-incident.sh` recreates the container with the chosen mode and reverts it afterwards.
 
 | Scenario | `FAULT_MODE` | Behaviour | Expected symptoms |
 |---|---|---|---|
-| A | `memory_leak` | Holds `LEAK_MB_PER_SEC` (2) more MiB every second | RSS climbs to the 128Mi limit in about a minute, `OOMKilled`, then `CrashLoopBackOff`; scrape target `up` drops to 0 |
+| A | `memory_leak` | Holds `LEAK_MB_PER_SEC` (2) more MiB every second | RSS climbs to the 128 MiB limit in about a minute, the container is OOM-killed and Docker restarts it (`--restart unless-stopped`); `up` drops to 0 briefly each time |
 | B | `errors_latency` | Adds about `LATENCY_MS` (800 +/- 300) and returns 500 for `ERROR_RATE` (0.4) of requests | 5xx ratio near 40%, p95 latency above 1 s, memory flat |
 
-## Build and push (from a machine with internet)
+## Build for the VM
 
-The cluster has no egress, so the image must be in private ECR.
-
-```bash
-ACCOUNT_ID=123456789012; REGION=ap-southeast-1
-REPO=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/demo-app
-
-aws ecr create-repository --repository-name demo-app --region $REGION \
-  --image-scanning-configuration scanOnPush=true --encryption-configuration encryptionType=KMS
-aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin ${REPO%/*}
-
-# Match your node architecture (arm64 for Graviton, amd64 otherwise)
-docker build --platform linux/amd64 -t $REPO:0.1.0 demo-app/
-docker push $REPO:0.1.0
-```
-
-Then set `newName` in `demo-app/k8s/kustomization.yaml` and deploy:
+The lab builds the image in Cloud Shell and streams it to the VM; there is no registry. `deploy/gcp-vm/setup-vm.sh` does it for you. By hand, from the repository root:
 
 ```bash
-kubectl apply -k manifests/      # monitoring stack (creates the monitoring namespace)
-kubectl apply -k demo-app/k8s    # workloads namespace, demo-app, loadgen
+docker build -f demo-app/Dockerfile -t demo-app:lab demo-app
 ```
+
+See [docs/gcp-vm-lab.md](../docs/gcp-vm-lab.md).
 
 ## Run locally
 
