@@ -11,8 +11,8 @@ How to read it: each test has a **documented behaviour** (from the Grafana 13.3 
 | Date (UTC) | |
 | Tester | |
 | Grafana version | 13.3.0 |
-| Cluster | k3s / k3d / EKS |
-| Prometheus retention (`PROM_RETENTION`) | |
+| Environment | GCP e2-micro VM `lab-vm` |
+| Prometheus retention | 24h (`--storage.tsdb.retention.time` in `deploy/gcp-vm/startup.sh`) |
 
 ## Summary matrix
 
@@ -35,7 +35,7 @@ Mark one box per row after running the test.
 | T4c | Two editors on one notebook: observe conflict handling | UNDOCUMENTED | ☐ PASS ☐ FAIL |
 | T4d | Delete is permanent (no undo, no restore) | Documented | ☐ PASS ☐ FAIL |
 | T4e | The export script can recreate a deleted notebook | Our mitigation | ☐ PASS ☐ FAIL |
-| T4f | A notebook survives a Grafana pod restart (PVC) | Our design | ☐ PASS ☐ FAIL |
+| T4f | A notebook survives a Grafana container restart (VM disk) | Our design | ☐ PASS ☐ FAIL |
 
 Scoring: for a test with an **expected** result, PASS means the observed behaviour matches. For an UNDOCUMENTED test, PASS means you observed and **recorded** the behaviour and your runbook accounts for it; a behaviour you dislike (for example last-write-wins) is still a recorded PASS, plus a runbook rule.
 
@@ -43,10 +43,10 @@ Scoring: for a test with an **expected** result, PASS means the observed behavio
 
 ## Preparation
 
-1. Cluster up, stack deployed, demo-app and loadgen running (`docs/local-validation.md` for the local path).
+1. VM up, four containers running (`docs/gcp-vm-lab.md`), IAP tunnel open on `localhost:3000`.
 2. Three Grafana users in the same org: `tester-admin` (Admin), `tester-editor` (Editor), `tester-viewer` (Viewer). A fourth user, `outsider`, in a **different** org (or no org membership).
 3. A service account token with Viewer role, saved as `GRAFANA_TOKEN`.
-4. Run an incident (`scripts/trigger-incident.sh B --duration 120`) and build a short notebook, `verify-nb`, with: a text cell, two panels (5xx ratio and p95 latency), absolute time range set to the incident window, both panels locked.
+4. Run an incident (`deploy/gcp-vm/vm-incident.sh B --duration 120`) and build a short notebook, `verify-nb`, with: a text cell, two panels (5xx ratio and p95 latency), absolute time range set to the incident window, both panels locked.
 
 ---
 
@@ -56,7 +56,7 @@ Scoring: for a test with an **expected** result, PASS means the observed behavio
 
 **Why it matters:** the evidence panels in a postmortem go blank once Prometheus drops the data, even though the notebook still shows the old time range.
 
-**Timing:** Prometheus deletes whole TSDB blocks (about 2 hours each), and only when a block's end is older than the retention. Expect data to disappear between `retention` and roughly `retention + a few hours` after the incident. For a same-day test set `PROM_RETENTION=2h` in `manifests/monitoring/prometheus/kustomization.yaml`, redeploy, run the incident, and check back after about 5 hours. With the default 24h, check the next day.
+**Timing:** Prometheus deletes whole TSDB blocks (about 2 hours each), and only when a block's end is older than the retention. Expect data to disappear between `retention` and roughly `retention + a few hours` after the incident. For a same-day test, temporarily lower the retention flag in `deploy/gcp-vm/startup.sh` to `2h`, re-run the startup script on the VM, run the incident, and check back after about 5 hours. With the default 24h, check the next day.
 
 | Step | Action | Expected |
 |---|---|---|
@@ -124,11 +124,11 @@ Record: ☐ persisted ☐ reset to default. If it resets, the template's text ce
 | ID | Step | Expected |
 |---|---|---|
 | T4a | Edit a text cell and watch the status indicator | Unsaved changes, then Saving, then Saved |
-| T4b | Stop the port-forward (or set the browser to offline), edit a cell | Status becomes **Save failed**; a Retry is offered. Restore the connection, retry | Retry succeeds; reload shows the edit. Record what happens if you close the tab while Save failed |
+| T4b | Stop the IAP tunnel (or set the browser to offline), edit a cell | Status becomes **Save failed**; a Retry is offered. Restart the tunnel, retry | Retry succeeds; reload shows the edit. Record what happens if you close the tab while Save failed |
 | T4c | UNDOCUMENTED: `tester-editor` and `tester-admin` open the same notebook and each edit a **different** cell, then the **same** cell, saving in turn | Record: last write wins / conflict message / merge. Check whether the first editor's work disappears silently |
 | T4d | `tester-editor` deletes `verify-nb`. Try undo, look for a trash or restore option, reload the list | Gone; no undo; no restore option; a `GET` for it returns 404 |
 | T4e | With an export taken before T4d, recreate the notebook from it (`POST` to the notebooks endpoint with the exported JSON) | The notebook reappears with the same cells and panels. **Unverified:** the API may reject server-managed fields (`resourceVersion`, `uid`, `creationTimestamp`); if so, remove them from the JSON and record that as the result |
-| T4f | `kubectl -n monitoring rollout restart deployment/grafana`, wait for Ready | The notebook is still there (data is on the PVC) |
+| T4f | On the VM run `sudo docker restart grafana`, wait until `docker ps` shows it healthy | The notebook is still there (data is in `/var/lib/lab/grafana-data`) |
 
 **PASS:** T4b shows no silent loss; T4d and T4e match; T4f survives. T4c is recorded either way.
 
@@ -138,7 +138,7 @@ Record: ☐ persisted ☐ reset to default. If it resets, the template's text ce
 2. Do not hand off while the status is anything but **Saved**.
 3. Export before every hand-off and before any deletion: `./scripts/export-notebooks.sh`.
 4. Deleting is permanent; export first (T4d).
-5. `scripts/cleanup.sh` destroys the volume, so export first (T4f).
+5. `deploy/gcp-vm/teardown-vm.sh --yes` deletes the disk, so export first (T4f).
 
 ---
 

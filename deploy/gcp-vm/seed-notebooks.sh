@@ -55,7 +55,8 @@ if [ -n "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
   PW="$GRAFANA_ADMIN_PASSWORD"
 else
   command -v gcloud >/dev/null || { echo "gcloud is required to read the secret" >&2; exit 1; }
-  PW="$(gcloud secrets versions access latest --secret "$SECRET_NAME")" \
+  PROJECT_ARGS=(); [ -n "${PROJECT_ID:-}" ] && PROJECT_ARGS=(--project "$PROJECT_ID")
+  PW="$(gcloud secrets versions access latest --secret "$SECRET_NAME" "${PROJECT_ARGS[@]}")" \
     || { echo "Could not read secret $SECRET_NAME (project set? permission?)" >&2; exit 1; }
 fi
 [ -n "$PW" ] || { echo "Admin password is empty" >&2; exit 1; }

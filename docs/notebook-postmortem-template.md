@@ -13,10 +13,10 @@ The Notebook keeps the question, the evidence and the reasoning in one place. Wh
 
 **Before you start**
 
-- Notebooks are a public-preview feature: `dashboard.notebooks` must be on (it is, in `manifests/grafana/grafana.ini`).
+- Notebooks are a public-preview feature: `dashboard.notebooks` must be on (it is, in `deploy/gcp-vm/grafana/grafana.ini`).
 - You need the Editor or Admin role to create and edit notebooks. Viewers can only read them.
-- Reach Grafana with `./scripts/port-forward.sh` (add the SSM hops if the cluster API is private).
-- Have the incident start/end timestamps ready. In the lab, `scripts/trigger-incident.sh` prints them.
+- Reach Grafana through the IAP tunnel: `gcloud compute start-iap-tunnel lab-vm 3000 --local-host-port=localhost:3000 --zone us-central1-a --project <PROJECT_ID>`, then open `http://localhost:3000`.
+- Have the incident start/end timestamps ready. In the lab, `deploy/gcp-vm/vm-incident.sh` prints them.
 
 > Facts about Notebooks used here come from the Grafana 13.3 Notebooks documentation. Where the docs are silent, [verification-checklist.md](verification-checklist.md) says what to test.
 
@@ -79,8 +79,8 @@ Copy this into the first text cell and fill it in.
 
 **How**
 
-1. Take the incident start and end from the alert, or from `trigger-incident.sh` output.
-2. Add padding: **5 minutes before** the start (the baseline) and **10 minutes after** the end (recovery). `trigger-incident.sh` prints this range for you.
+1. Take the incident start and end from the alert, or from `vm-incident.sh` output.
+2. Add padding: **5 minutes before** the start (the baseline) and **10 minutes after** the end (recovery). `vm-incident.sh` prints the window for you.
 3. Set the Notebook toolbar time range to those **absolute** timestamps. Relative ranges such as "Last 30 minutes" keep moving and will show different data tomorrow.
 4. For each evidence panel, **lock** its time range so a later edit of the toolbar cannot change what the panel shows. The locked range is displayed above the panel.
 5. Record the window in a text cell, in ISO-8601 UTC.
@@ -121,7 +121,7 @@ Each block is three things, in this order:
 | Kind | Question it answers |
 |---|---|
 | Symptom | Is the problem real, and how big? |
-| Scope | Which service, path or pod? Everything or a slice? |
+| Scope | Which service or path? Everything or a slice? |
 | Cause candidate | What changed or saturated at the start time? |
 | Counter-evidence | What did you check and rule out? (Equally important.) |
 
@@ -129,21 +129,18 @@ Each block is three things, in this order:
 
 ```markdown
 ### E1: <short title>
-**Query:** `<PromQL, pasted verbatim, with explicit job/namespace labels>`
+**Query:** `<PromQL, pasted verbatim, with an explicit `job` label>`
 **What it shows:** <observation with numbers and UTC times>
 **So what:** <supports / weakens which hypothesis>
 ```
 
-**Lab query sets** (the same ones `trigger-incident.sh` prints)
+**Lab query sets** (the same ones `vm-incident.sh` prints)
 
-Scenario A: memory leak, OOMKilled, CrashLoopBackOff
+Scenario A: memory leak, OOM kill, restart loop
 
 ```promql
 process_resident_memory_bytes{job="demo-app"}
 process_resident_memory_bytes{job="demo-app"} / demo_app_memory_limit_bytes{job="demo-app"}
-kube_pod_container_status_restarts_total{namespace="workloads",container="demo-app"}
-kube_pod_container_status_last_terminated_reason{namespace="workloads",container="demo-app",reason="OOMKilled"}
-kube_pod_container_status_waiting_reason{namespace="workloads",container="demo-app",reason="CrashLoopBackOff"}
 up{job="demo-app"}
 changes(process_start_time_seconds{job="demo-app"}[10m])
 ```
@@ -215,7 +212,7 @@ demo_app_fault_active{job="demo-app"} == 1
 **Recovery proof:** `<PromQL>`, showing <metric back to baseline> from HH:MM UTC (E_)
 ```
 
-**Lab:** the mitigation is setting `FAULT_MODE=none` (`kubectl -n workloads set env deployment/demo-app FAULT_MODE=none`), which `trigger-incident.sh` runs at the end of the window. The recovery proof is the same query as the symptom, showing a return to baseline.
+**Lab:** the mitigation is setting `FAULT_MODE=none` (`deploy/gcp-vm/vm-incident.sh none`), which `vm-incident.sh A|B` runs at the end of the window. The recovery proof is the same query as the symptom, showing a return to baseline.
 
 ---
 
@@ -237,14 +234,14 @@ demo_app_fault_active{job="demo-app"} == 1
 
 | Scenario | Examples |
 |---|---|
-| A | Detect: alert when memory exceeds 80% of the limit for 2 minutes. Detect: alert on `kube_pod_container_status_restarts_total` increasing. Prevent: fix the allocation that is never released; add a load test that watches memory. |
+| A | Detect: alert when memory exceeds 80% of the limit for 2 minutes. Detect: alert on `changes(process_start_time_seconds)` above 0. Prevent: fix the allocation that is never released; add a load test that watches memory. |
 | B | Detect: alert on 5xx ratio above 5% for 5 minutes. Detect: alert on p95 latency above the objective. Prevent: add a timeout and circuit breaker around the slow dependency. |
 
 ---
 
 ## Hand-off and export
 
-Complete this list before you close the Notebook, hand it to the next shift, or run `scripts/cleanup.sh`. Notebooks are stored in Grafana's database on the PersistentVolume, so tearing down the namespace destroys them.
+Complete this list before you close the Notebook, hand it to the next shift, or run `deploy/gcp-vm/teardown-vm.sh`. Notebooks are stored in Grafana's database on the VM disk, so tearing down the VM destroys them.
 
 - [ ] Notebook status shows **Saved** (not "Unsaved changes" or "Save failed").
 - [ ] Screenshots of key panels saved in `docs/postmortems/assets/<incident-id>/`.

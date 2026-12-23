@@ -2,14 +2,6 @@
 .env
 *.pem
 *.key
-kubeconfig*
-*.kubeconfig
-
-# Terraform (this repo keeps notes only, but never commit state)
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
 
 # Python
 __pycache__/

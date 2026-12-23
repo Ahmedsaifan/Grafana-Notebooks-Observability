@@ -10,7 +10,7 @@ YES=0; KEEP_SECRET=0
 for a in "$@"; do case "$a" in
   --yes) YES=1 ;; --keep-secret) KEEP_SECRET=1 ;;
   *) echo "unknown argument: $a" >&2; exit 2 ;; esac; done
-[ -n "$PROJECT_ID" ] || { echo "set PROJECT_ID" >&2; exit 1; }
+[ -n "$PROJECT_ID" ] || { echo "No project set. Run: gcloud config set project <PROJECT_ID>" >&2; exit 1; }
 run() { if [ "$YES" = 1 ]; then "$@" || echo "  (ignored: $?)"; else printf '+ %s\n' "$*"; fi; }
 [ "$YES" = 1 ] || echo "DRY RUN (nothing deleted). Add --yes to delete."
 run gcloud compute instances delete "$VM_NAME" --zone "$ZONE" --project "$PROJECT_ID" --quiet --delete-disks=all

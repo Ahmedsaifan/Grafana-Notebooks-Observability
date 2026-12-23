@@ -2,11 +2,11 @@
 
 **Status:** accepted
 
-**Context.** The `monitoring` namespace enforces Pod Security `restricted`. Prometheus can discover targets through the Kubernetes API (needs a mounted service-account token and RBAC) or from fixed DNS names. node-exporter needs `hostNetwork`, `hostPID` and `hostPath` volumes, all forbidden by `restricted`.
+**Context.** Prometheus can discover targets dynamically or read them from fixed names. The lab has exactly two: Prometheus itself and `demo-app`. node-exporter would add a fourth container and a privileged view of the host (host network, host PID, host mounts) on a VM that has about 1 GB of RAM.
 
-**Decision.** Prometheus scrapes fixed DNS names (`demo-app`, `kube-state-metrics`, itself). Its ServiceAccount token is not mounted and it has no RBAC. node-exporter is not deployed.
+**Decision.** Prometheus scrapes fixed container names on the `lab` Docker network (`demo-app:8080` and itself). There is no service discovery and no node-exporter.
 
 **Consequences.**
-- Smaller attack surface: only kube-state-metrics talks to the Kubernetes API, with read-only `list`/`watch`.
-- Adding a target means editing `prometheus.yml` (the pod restarts on change).
-- No node-level metrics (CPU, disk, network of nodes). If they are needed, run node-exporter in a separate namespace at `privileged`, or use the cloud provider's node metrics.
+- Smaller attack surface and less memory use; the Prometheus container needs no access to the Docker socket.
+- Adding a target means editing `deploy/gcp-vm/prometheus/prometheus.yml` and rebuilding the Prometheus image.
+- No host-level metrics (CPU, disk, network of the VM). Container restarts are observed with `changes(process_start_time_seconds)`, and memory with `process_resident_memory_bytes` against `demo_app_memory_limit_bytes`.

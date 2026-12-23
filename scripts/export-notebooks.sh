@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Export every Grafana Notebook to JSON files so investigations survive teardown.
 #
-# Notebooks live in Grafana's database (on the PersistentVolume), so deleting the namespace,
-# deleting a notebook, or running scripts/cleanup.sh destroys them. Run this first.
+# Notebooks live in Grafana's database (/var/lib/lab/grafana-data on the VM), so deleting a
+# notebook or running deploy/gcp-vm/teardown-vm.sh destroys them. Run this first.
 #
-# Needs: curl, python3, a reachable Grafana (scripts/port-forward.sh) and a service-account
-# token with the notebooks:read action (Viewer role is enough).
+# Needs: curl, python3, a reachable Grafana (the IAP tunnel to localhost:3000, see
+# docs/gcp-vm-lab.md) and a service-account token with the notebooks:read action (Viewer
+# role is enough).
 #   export GRAFANA_TOKEN=glsa_...        # never put the token on the command line
 #
 # Uses the Notebooks HTTP API, which is public preview (v2beta1) and may change.
 set -euo pipefail
 
-GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
+GRAFANA_URL="${GRAFANA_URL:-http://localhost:3000}"
 NAMESPACE="${GRAFANA_API_NAMESPACE:-default}"
 API_VERSION="v2beta1"
 OUT_DIR=""

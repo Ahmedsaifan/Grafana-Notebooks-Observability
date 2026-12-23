@@ -1,13 +1,13 @@
 # Run the full incident lab on one free GCP VM
 
-This is the GCP path that produces **real incident data**: demo-app running and breaking, Prometheus scraping it, Grafana 13.3 with a ready-made dashboard, and Notebooks you write from it. Cloud Run cannot do this: Prometheus needs a disk and a steady scrape, and Cloud Run scales to zero and loses its disk ([ADR 0003](adr/0003-cloud-run-hosts-only-demo-app.md)).
+This is the GCP path that produces **real incident data**: demo-app running and breaking, Prometheus scraping it, Grafana 13.3 with a ready-made dashboard, and Notebooks you write from it. Prometheus needs a disk and a steady scrape, and Grafana needs a database that survives restarts, which is why this is one VM ([ADR 0004](adr/0004-free-vm-hosts-the-full-lab-on-gcp.md)).
 
-> **Status:** written and statically checked (shell syntax, dry-run of every command, flags checked against the gcloud CLI, dashboard JSON parsed). **Not yet run on a real VM.** Treat the first run as the test and send back anything that fails.
+> **Status:** run end to end on a real e2-micro. Setup, both incidents, the reboot test and the notebook seeding all worked. Not tested: a second run from a clean project, and the optional `repo-checks` workflow on GitHub.
 
 ## What you get
 
 ```
-laptop / Cloud Shell ──IAP tunnel──► e2-micro VM (no external IP)
+your PC / Cloud Shell ──IAP tunnel──► e2-micro VM (no external IP)
                                       ├─ grafana     :3000   (SQLite on the VM disk, survives reboots)
                                       ├─ prometheus  :9090   (24h retention, localhost only)
                                       ├─ demo-app    :8080   (fault injection)
@@ -39,7 +39,7 @@ DRY_RUN=1 deploy/gcp-vm/setup-vm.sh
 deploy/gcp-vm/setup-vm.sh
 
 # 3. Check the four containers are up
-gcloud compute ssh lab-vm --zone us-central1-a --tunnel-through-iap --command "sudo docker ps"
+gcloud compute ssh lab-vm --zone us-central1-a --project <PROJECT_ID> --tunnel-through-iap --command "sudo docker ps"
 ```
 
 If SSH over IAP says permission denied, grant yourself `roles/iap.tunnelResourceAccessor`. If it says the firewall blocks it, check the `allow-iap-lab` rule exists.
@@ -49,7 +49,7 @@ If SSH over IAP says permission denied, grant yourself `roles/iap.tunnelResource
 Grafana is configured for `http://localhost:3000` (cookies are strict and secure, which browsers accept on localhost). That means the tunnel must end on **localhost**, so run it on a computer with gcloud installed (your Windows 10 Git Bash is fine):
 
 ```bash
-gcloud compute start-iap-tunnel lab-vm 3000 --local-host-port=localhost:3000 --zone us-central1-a
+gcloud compute start-iap-tunnel lab-vm 3000 --local-host-port=localhost:3000 --zone us-central1-a --project <PROJECT_ID>
 ```
 
 Then open `http://localhost:3000` in Chrome or Firefox. User `admin`; the password is in Secret Manager under `lab-grafana-admin-password`. Read it in the Cloud Console (Security > Secret Manager > the secret > latest > View secret value), and don't paste it anywhere. Cloud Shell's Web Preview will not work: it serves Grafana from a different hostname than `root_url`, which brings back the logout problem.
@@ -86,7 +86,7 @@ deploy/gcp-vm/seed-notebooks.sh             # needs the IAP tunnel on localhost:
 
 It reads the admin password from Secret Manager and passes it to curl on stdin, so it is never printed. Re-running skips notebooks that already exist.
 
-**Tested:** the script logic against a local stub server (success, re-run, wrong password, no tunnel). **Not tested:** against the live VM. The JSON shape is copied from a payload that a Cloud Run workflow log reported as created on Grafana 13.3.0; that log did not print the HTTP status and nothing confirmed the notebook rendered in the UI. The API is public preview and can change. The charts only have data while Prometheus still holds the incident window (24 h retention), so re-run an incident (`vm-incident.sh`) and edit the time range in the JSON, or the charts will be empty.
+**Tested:** against a local stub server (success, re-run, wrong password, no tunnel) and once on the live VM: both notebooks were created (HTTP 201) and all four charts rendered. The API is public preview and can change. The charts only have data while Prometheus still holds the incident window (24 h retention), so re-run an incident (`vm-incident.sh`) and edit the time range in the JSON, or the charts will be empty.
 
 If you already built the notebooks by hand, rename or delete them first, or you will have two with the same title.
 
@@ -95,17 +95,15 @@ If you already built the notebooks by hand, rename or delete them first, or you 
 - Leave it running: it fits inside the free e2-micro hours.
 - Check once: **Billing > Reports**, group by SKU. You should see no external IP, no Balanced disk and no NAT.
 - Remove everything: `deploy/gcp-vm/teardown-vm.sh --yes` (run without `--yes` first to see what it deletes).
-- The old Cloud Run Grafana and Prometheus services are no longer needed: `gcloud run services delete grafana-notebooks --region us-central1` and the same for `grafana-notebooks-prometheus`.
 
 ## Troubleshooting
 
 - **Grafana is missing after a reboot** (`docker ps` shows three containers). The password file did not exist when Docker restarted the container, so Docker created a *directory* where the file should be. `deploy/gcp-vm/startup.sh` now keeps the file at `/var/lib/lab/secrets/admin-password` (mode 0400, owner 472) and removes a stray directory. To apply it to a running VM: `gcloud compute instances add-metadata lab-vm --zone us-central1-a --metadata-from-file startup-script=deploy/gcp-vm/startup.sh`, then run the script once over SSH, as in the setup output.
-- **`gcloud` says the project is empty.** Cloud Shell forgot it: `gcloud config set project psychic-expanse-250307`.
-- **Docker push to Artifact Registry says "connection refused".** This lab does not use a registry; images are streamed with `docker load`.
+- **`gcloud` says the project is empty.** Cloud Shell forgot it: `gcloud config set project <PROJECT_ID>`.
+- **You are tempted to push the images to a registry.** This lab does not use one; images are streamed with `docker load` (see ADR 0004).
 
 ## Known limits
 
 - One VM, one zone: no high availability, and a zone outage means downtime.
-- Restart evidence comes from `changes(process_start_time_seconds)`. The Kubernetes metrics in the other docs (`kube_pod_container_status_*`) do not exist here.
+- Restart evidence comes from `changes(process_start_time_seconds)`. Container-level restart counters from an orchestrator do not exist here.
 - IAP tunnels need gcloud on the machine you browse from.
-- Not yet run on a live VM.
