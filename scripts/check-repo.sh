@@ -38,13 +38,14 @@ echo "== banned terms (anything that is not the GCP VM design)"
 # Assembled from pieces so this file does not match its own scan.
 a=a; w=w; s=s; e=e; k=k; u=u; b=b; r=r; n=n; t=t
 W="$a$w$s"; K8="$k$u$b$e$r$n$e$t$e$s"; KC="$k$u$b$e$r$n$e$t$e$s"
-BANNED_WORD="\\b($W|${e}${k}${s}|${e}cr|ssm|k3d|k3s|k8s)\\b"
+BANNED_WORD="\\b($W|${e}${k}${s}|${e}cr|ssm|k3d|k3s|${k}8${s})\\b"
 BANNED_ANY="${K8}|${k}${u}${b}${e}ctl|${k}${u}${b}${e}_pod|cloud[ -]?${r}${u}${n}|${t}${e}${r}${r}a${k}orm|${t}${e}${r}${r}aform|kustomiz|persistentvolume|port-forward|${w}orkload identity"
 hits="$(echo "$FILES" | xargs -d '\n' grep -nIiE "$BANNED_WORD|$BANNED_ANY" -- 2>/dev/null | grep -v '^scripts/check-repo.sh:' || true)"
 [ -z "$hits" ] || { echo "$hits" >&2; bad "banned terms found (above)"; }
 
 echo "== concrete project IDs/numbers, secret shapes, database files"
-h="$(echo "$FILES" | xargs -d '\n' grep -nIE 'psychic-expanse|\b[0-9]{12}\b|projects/[0-9]{6,}|glsa_[A-Za-z0-9_]{10,}|AIza[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY' -- 2>/dev/null | grep -v '^scripts/check-repo.sh:' || true)"
+PID_PREFIX="ps${y:-y}chic-exp"   # first part of the old project ID, split so it is not stored here
+h="$(echo "$FILES" | xargs -d '\n' grep -nIE "$PID_PREFIX|\b[0-9]{12}\b|projects/[0-9]{6,}|glsa_[A-Za-z0-9_]{10,}|AIza[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY" -- 2>/dev/null | grep -v '^scripts/check-repo.sh:' || true)"
 [ -z "$h" ] || { echo "$h" >&2; bad "possible project id/number or secret (above)"; }
 echo "$FILES" | grep -E '\.(db|sqlite3?|db-journal)$|grafana-backup' >&2 && bad "database file tracked"
 
