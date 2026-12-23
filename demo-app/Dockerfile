@@ -1,6 +1,6 @@
 # Build somewhere with internet access and push to a private registry (ECR or Artifact Registry).
 # Single stage on purpose: the app is one standard-library Python file with no dependencies.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
