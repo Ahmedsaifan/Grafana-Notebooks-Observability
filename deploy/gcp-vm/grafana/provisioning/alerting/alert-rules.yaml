@@ -1,0 +1,239 @@
+# Grafana alert rules for the two lab incidents. Loaded from /etc/grafana/provisioning/alerting
+# (baked into the image by Dockerfile.grafana). Datasource uid `prometheus` comes from
+# provisioning/datasources/prometheus.yaml. Provisioned rules are read-only in the UI.
+# Thresholds: INC-A memory > 110 MiB (115343360 bytes) or any restart in 5m;
+#             INC-B 5xx ratio > 10% or p95 latency > 1.0 s.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: incident-lab
+    folder: Incident lab
+    interval: 10s
+    rules:
+      - uid: inc-a-memory-high
+        title: 'INC-A memory near limit'
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max_over_time(process_resident_memory_bytes{job="demo-app"}[2m])'
+              instant: true
+              range: false
+              editorMode: code
+              intervalMs: 1000
+              maxDataPoints: 43200
+              datasource:
+                type: prometheus
+                uid: prometheus
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              datasource:
+                type: __expr__
+                uid: __expr__
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [115343360]
+              datasource:
+                type: __expr__
+                uid: __expr__
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: 'demo-app resident memory above 110 MiB (limit 128 MiB)'
+          description: 'Resident memory of demo-app crossed 110 MiB. The container limit is 128 MiB, so an OOM kill is imminent or has just happened. Looks like Scenario A (FAULT_MODE=memory_leak). max_over_time over 2m is used because the sawtooth spends only about 9 s above 110 MiB per cycle.'
+        labels:
+          incident: INC-A
+          severity: critical
+          service: demo-app
+        isPaused: false
+
+      - uid: inc-a-restarts
+        title: 'INC-A demo-app restarted'
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'changes(process_start_time_seconds{job="demo-app"}[5m])'
+              instant: true
+              range: false
+              editorMode: code
+              intervalMs: 1000
+              maxDataPoints: 43200
+              datasource:
+                type: prometheus
+                uid: prometheus
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              datasource:
+                type: __expr__
+                uid: __expr__
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+              datasource:
+                type: __expr__
+                uid: __expr__
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: 'demo-app restarted in the last 5 minutes'
+          description: 'process_start_time_seconds changed, so the demo-app process restarted (OOM kill or crash). Compare with the memory panel on the Incident overview dashboard.'
+        labels:
+          incident: INC-A
+          severity: critical
+          service: demo-app
+        isPaused: false
+
+      - uid: inc-b-error-ratio
+        title: 'INC-B 5xx ratio above 10%'
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '(sum(rate(http_requests_total{job="demo-app",status=~"5.."}[1m])) or vector(0)) / sum(rate(http_requests_total{job="demo-app"}[1m]))'
+              instant: true
+              range: false
+              editorMode: code
+              intervalMs: 1000
+              maxDataPoints: 43200
+              datasource:
+                type: prometheus
+                uid: prometheus
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              datasource:
+                type: __expr__
+                uid: __expr__
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.1]
+              datasource:
+                type: __expr__
+                uid: __expr__
+        noDataState: OK
+        execErrState: Error
+        for: 30s
+        annotations:
+          summary: 'More than 10% of demo-app requests return 5xx'
+          description: 'The 1-minute 5xx ratio is above 10%. Looks like Scenario B (FAULT_MODE=errors_latency), which returns HTTP 500 for about 40% of requests.'
+        labels:
+          incident: INC-B
+          severity: critical
+          service: demo-app
+        isPaused: false
+
+      - uid: inc-b-latency-p95
+        title: 'INC-B p95 latency above 1s'
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="demo-app"}[1m])))'
+              instant: true
+              range: false
+              editorMode: code
+              intervalMs: 1000
+              maxDataPoints: 43200
+              datasource:
+                type: prometheus
+                uid: prometheus
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              datasource:
+                type: __expr__
+                uid: __expr__
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1.0]
+              datasource:
+                type: __expr__
+                uid: __expr__
+        noDataState: OK
+        execErrState: Error
+        for: 30s
+        annotations:
+          summary: 'demo-app p95 latency above 1 second'
+          description: 'The 1-minute p95 request latency is above 1 s (healthy is about 0.05 s). Looks like Scenario B (FAULT_MODE=errors_latency), which adds about 800 ms to each request.'
+        labels:
+          incident: INC-B
+          severity: warning
+          service: demo-app
+        isPaused: false

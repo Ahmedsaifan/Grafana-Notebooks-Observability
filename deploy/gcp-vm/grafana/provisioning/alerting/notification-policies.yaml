@@ -1,0 +1,10 @@
+# One root policy: every lab alert goes to the placeholder contact point, grouped per incident.
+# repeat_interval is long so the placeholder's failed deliveries stay rare in the Grafana log.
+apiVersion: 1
+policies:
+  - orgId: 1
+    receiver: lab-incident-log
+    group_by: ['alertname', 'incident']
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h

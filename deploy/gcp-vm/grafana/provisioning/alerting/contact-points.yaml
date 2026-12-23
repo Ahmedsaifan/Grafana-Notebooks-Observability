@@ -1,0 +1,16 @@
+# Placeholder contact point. It delivers nowhere on purpose: this lab keeps no SMTP server,
+# chat webhook or token, and secrets never go in this repository. Port 9 (discard) refuses the
+# connection, so Grafana logs a failed notification, while the alert state itself is still
+# visible under Alerting > Alert rules. Replace the URL (via a secret, not in Git) if you want
+# real notifications.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: lab-incident-log
+    receivers:
+      - uid: lab-incident-log-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://127.0.0.1:9/lab-placeholder
+          httpMethod: POST
