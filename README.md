@@ -128,11 +128,66 @@ deploy/gcp-vm/teardown-vm.sh --yes
 
 Prometheus keeps 24 hours, so charts for an old incident go empty. Export or screenshot first.
 
+## Incident response
+
+The order is fixed: **alerts trigger first, then a Notebook investigates the root cause.** An alert tells you something is wrong and where to look. The Notebook is where you prove why.
+
+### The four alert rules
+
+Grafana loads them at start-up from `deploy/gcp-vm/grafana/provisioning/alerting/`. Find them in Grafana under **Alerting → Alert rules → Grafana-managed → Incident lab → incident-lab**. They are evaluated every 10 seconds and show as **Provisioned** (read-only in the UI).
+
+| Rule | Incident | Fires when | Expression | For |
+|---|---|---|---|---|
+| `INC-A memory near limit` | INC-A | memory above 110 MiB (limit 128 MiB) | `max_over_time(process_resident_memory_bytes{job="demo-app"}[2m])` > 115343360 | 0s |
+| `INC-A demo-app restarted` | INC-A | the process restarted in the last 5 minutes | `changes(process_start_time_seconds{job="demo-app"}[5m])` > 0 | 0s |
+| `INC-B 5xx ratio above 10%` | INC-B | more than 10% of requests return 5xx | `(sum(rate(http_requests_total{job="demo-app",status=~"5.."}[1m])) or vector(0)) / sum(rate(http_requests_total{job="demo-app"}[1m]))` > 0.10 | 30s |
+| `INC-B p95 latency above 1s` | INC-B | p95 latency above 1 second | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="demo-app"}[1m])))` > 1.0 | 30s |
+
+Each rule is labelled `incident` (INC-A or INC-B), `severity` and `service=demo-app`. A rule goes Normal → Pending → Firing.
+
+The contact point is a placeholder that delivers nowhere, because the lab keeps no secrets in Git. The alert **state** is still visible in the Grafana UI, and Grafana logs a failed delivery to the placeholder.
+
+### Flow
+
+1. **Alert fires.** Open **Alerting → Alert rules**. The rule name tells you the incident and the signal. Note the time it started firing.
+2. **Triage.** Open **Dashboards → Incident overview (demo-app)**. Check which signal moved: memory and restarts point to INC-A, error ratio and latency point to INC-B.
+3. **Investigate in a Notebook.** Create or seed an incident Notebook. Set the absolute UTC window from the alert's start time, with 5 minutes of padding before and 10 after. Add PromQL cells using the same expressions as the rules, then write the root cause. Both INC-A rules firing together means a memory leak ending in an OOM restart. Both INC-B rules firing means errors and latency together. One rule alone is a lead, not a conclusion.
+4. **Mitigate.** In the lab, return `demo-app` to healthy with `deploy/gcp-vm/vm-incident.sh none`.
+5. **Verify.** The rules return to Normal, `/health` returns 200, and the Prometheus targets are up. The charts should return to baseline within a few minutes.
+6. **Silences (planned drills).** When you start an incident on purpose with `vm-incident.sh`, create a silence under **Alerting → Silences** with the matcher `incident = INC-A` (or `INC-B`) and expire it when the drill ends. A silence mutes notifications only. The rules still evaluate and still show Firing.
+7. **Post-incident notes.** Finish the Notebook with root cause, mitigation and action items ([template](docs/notebook-postmortem-template.md)). Record the UTC window, the rules that fired, and the gap between the incident start and the alert firing. Export before Prometheus's 24 hours run out: `scripts/export-notebooks.sh`.
+
+## Troubleshooting
+
+### IAP tunnel fails with `4003: failed to connect to backend` on port 3000
+
+**Symptom.** `gcloud compute start-iap-tunnel lab-vm 3000 ...` starts, then the browser shows nothing and gcloud logs `4003: failed to connect to backend`.
+
+**Cause.** Grafana was published on the VM's loopback only (`-p 127.0.0.1:3000:3000`). IAP connects to the VM's internal address, not to loopback, and the kernel does not route outside traffic to loopback (`net.ipv4.conf.all.route_localnet = 0`), so nothing was listening where IAP connected.
+
+**Fix.** Publish the port on all addresses: `-p 3000:3000` (already set in `deploy/gcp-vm/startup.sh`). This is still not public: the VM has no external IP, and the firewall rule `allow-iap-lab` admits only Google's IAP range, `35.235.240.0/20`, on tcp:22 and tcp:3000. Leave `route_localnet` at its default of 0.
+
+**Check.** On the VM, `sudo docker port grafana 3000` should show `0.0.0.0:3000`, not `127.0.0.1:3000`.
+
+**On Windows**, open the tunnel from the **Google Cloud SDK Shell**:
+
+```bash
+gcloud compute start-iap-tunnel lab-vm 3000 --local-host-port=localhost:3000 --zone=us-central1-a --project=<PROJECT_ID>
+```
+
+Wait for `Listening on port [3000]`, then browse to `http://localhost:3000`. Use `localhost`, not `127.0.0.1`, because Grafana's `root_url` is `http://localhost:3000/`. Don't forward the port with `gcloud compute ssh -- -L ...` on Windows: it goes through PuTTY and hung with OS Login.
+
+**Other causes of 4003:** the `allow-iap-lab` rule is missing, you lack `roles/iap.tunnelResourceAccessor`, the zone is wrong, or the Grafana container isn't running.
+
+After the fix, Grafana loads through the tunnel and the four incident rules show as **Provisioned**:
+
+![Grafana Alerting, Alert rules: the four provisioned rules under Incident lab](docs/images/grafana-alert-rules-provisioned.png)
+
 ## Tested and not tested
 
-- **Tested on a real VM:** setup, both incidents, a VM reset (Grafana comes back with its password), seeding both notebooks (HTTP 201, all four charts render), IAP access.
+- **Tested on a real VM:** setup, both incidents, a VM reset (Grafana comes back with its password), seeding both notebooks (HTTP 201, all four charts render), IAP access, and the four alert rules loading as **Provisioned** in Grafana 13.3.0 (see Troubleshooting).
 - **Tested statically (`scripts/check-repo.sh`):** shell syntax, JSON/YAML, Markdown links, banned terms, no project IDs or secrets.
-- **Not tested:** a second setup from a clean project; the `repo-checks` workflow on GitHub; the Notebooks export script against the live API.
+- **Not tested:** a second setup from a clean project; the `repo-checks` workflow on GitHub; the Notebooks export script against the live API; the alert rules actually firing during INC-A and INC-B.
 - **Known limits:** one VM in one zone, no high availability. The Notebooks API is public preview (v2beta1) and may change.
 
 ## Repository layout
@@ -141,14 +196,14 @@ Prometheus keeps 24 hours, so charts for an old incident go empty. Export or scr
 README.md  PROJECT_SPEC.md  CLAUDE.md
 .github/        copilot-instructions.md, dependabot.yml, workflows/repo-checks.yml
 demo-app/       app.py (server and loadgen), Dockerfile, README.md
-deploy/gcp-vm/  setup-vm.sh, startup.sh, vm-incident.sh, seed-notebooks.sh, teardown-vm.sh
+deploy/gcp-vm/  setup-vm.sh, startup.sh, vm-incident.sh, remediate.sh, seed-notebooks.sh, teardown-vm.sh
                 Dockerfile.grafana, Dockerfile.prometheus
-                grafana/ (grafana.ini, provisioning, dashboards)
+                grafana/ (grafana.ini, provisioning incl. alerting/, dashboards)
                 prometheus/ (prometheus.yml, rules.yml)
                 notebooks/ (inc-a-memory-leak.json, inc-b-errors-latency.json)
 docs/           gcp-vm-lab.md, grafana-recovery-runbook.md, notebook-postmortem-template.md,
                 verification-checklist.md, screenshot-session.md, worked-example-*.md,
-                adr/ (0001, 0002, 0004), images/ (3 screenshots), notebooks/exports/, postmortems/
+                adr/ (0001, 0002, 0004), images/ (4 screenshots), notebooks/exports/, postmortems/
 scripts/        export-notebooks.sh, check-repo.sh
 ```
 
