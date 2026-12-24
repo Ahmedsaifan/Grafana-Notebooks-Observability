@@ -1,99 +1,91 @@
-name: Incident Triage & Approved Remediation
+name: Incident Remediation
 
 on:
   workflow_dispatch:
     inputs:
       incident:
-        description: "Incident scenario (A = memory_leak, B = errors_latency)"
+        description: "Incident code to triage and optionally remediate"
         required: true
         type: choice
         options:
-          - "A"
-          - "B"
-      mode:
-        description: "Execution mode"
-        required: true
-        default: "triage-and-remediate"
-        type: choice
-        options:
-          - "triage-only"
-          - "triage-and-remediate"
-      dry_run:
-        description: "Preview remediation without mutating demo-app"
-        required: false
-        default: false
-        type: boolean
+          - A
+          - B
 
 permissions:
   contents: read
   id-token: write
 
-env:
-  VM_NAME: lab-vm
-  VM_ZONE: us-central1-a
-  REMOTE_REPO_DIR: /opt/grafana-notebooks-observability
-
 jobs:
   auto-triage:
-    name: Auto-Triage (Read-Only Evidence Capture)
+    name: Auto-Triage (Read-Only)
     runs-on: ubuntu-latest
+    outputs:
+      report_path: ${{ steps.triage.outputs.report_path }}
     steps:
-      - name: Authenticate to Google Cloud via WIF
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (WIF)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          service_account: ${{ secrets.GCP_IAP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Run read-only auto-triage over IAP SSH
+      - name: Run idempotent triage over IAP SSH
+        id: triage
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          INCIDENT_ID: ${{ inputs.incident }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_ZONE: us-central1-a
+          VM_NAME: lab-vm
+          INCIDENT: ${{ inputs.incident }}
         run: |
-          mkdir -p triage-output
+          set -euo pipefail
+          REPORT_PATH="/tmp/incident-triage-${INCIDENT}.txt"
           gcloud compute ssh "${VM_NAME}" \
-            --zone="${VM_ZONE}" \
+            --zone="${GCP_ZONE}" \
             --project="${GCP_PROJECT_ID}" \
             --tunnel-through-iap \
-            --quiet \
-            --command="bash '${REMOTE_REPO_DIR}/deploy/gcp-vm/remediate.sh' --incident '${INCIDENT_ID}' --triage-only" \
-            | tee "triage-output/incident-${INCIDENT_ID}-triage.txt"
+            --command="bash -s -- --incident ${INCIDENT} --triage-only" < deploy/gcp-vm/remediate.sh | tee "${REPORT_PATH}"
+          echo "report_path=${REPORT_PATH}" >> "${GITHUB_OUTPUT}"
 
-      - name: Upload triage evidence artifact
+      - name: Upload triage report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: incident-${{ inputs.incident }}-triage-${{ github.run_number }}
-          path: triage-output/
-          retention-days: 14
+          name: incident-triage-report-${{ inputs.incident }}
+          path: /tmp/incident-triage-*.txt
+          if-no-files-found: error
 
-  approved-remediation:
-    name: Approve-to-Fix (Gated Remediation)
+  remediate:
+    name: Remediate (Approval Required)
     needs: auto-triage
-    if: ${{ inputs.mode == 'triage-and-remediate' }}
     runs-on: ubuntu-latest
-    environment:
-      name: lab-vm-production
+    environment: lab-vm-production
     steps:
-      - name: Authenticate to Google Cloud via WIF
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (WIF)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          service_account: ${{ secrets.GCP_IAP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: actions/setup-gcloud@v2
 
-      - name: Execute approved remediation over IAP SSH
+      - name: Run remediation over IAP SSH after approval
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          INCIDENT_ID: ${{ inputs.incident }}
-          DRY_RUN_FLAG: ${{ inputs.dry_run && '--dry-run' || '' }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_ZONE: us-central1-a
+          VM_NAME: lab-vm
+          INCIDENT: ${{ inputs.incident }}
         run: |
+          set -euo pipefail
           gcloud compute ssh "${VM_NAME}" \
-            --zone="${VM_ZONE}" \
+            --zone="${GCP_ZONE}" \
             --project="${GCP_PROJECT_ID}" \
             --tunnel-through-iap \
-            --quiet \
-            --command="bash '${REMOTE_REPO_DIR}/deploy/gcp-vm/remediate.sh' --incident '${INCIDENT_ID}' --yes ${DRY_RUN_FLAG}"
+            --command="bash -s -- --incident ${INCIDENT} --yes" < deploy/gcp-vm/remediate.sh
