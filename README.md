@@ -38,6 +38,10 @@ The contact point is a placeholder that delivers nowhere, because the lab keeps 
 ![Incident overview dashboard during INC-B](docs/images/incident-dashboard.png)
 *Incident overview dashboard, INC-B window (2026-12-20 10:40 to 11:05 UTC): 5xx ratio and p95 latency rise while memory stays flat.*
 
+![Grafana Alerting, Alert rules: the four provisioned rules under Incident lab](docs/images/grafana-alert-rules-provisioned.png)
+
+*Grafana alerting rules provisioned from `deploy/gcp-vm/grafana/provisioning/alerting/` (`INC-A` memory/leak and `INC-B` latency/5xx rules).*
+
 ![INC-A notebook: memory leak](docs/images/inc-a-notebook.png)
 *INC-A: memory climbs to the 128 MiB limit, the container is OOM-killed and restarts.*
 
@@ -180,8 +184,6 @@ Wait for `Listening on port [3000]`, then browse to `http://localhost:3000`. Use
 **Other causes of 4003:** the `allow-iap-lab` rule is missing, you lack `roles/iap.tunnelResourceAccessor`, the zone is wrong, or the Grafana container isn't running.
 
 After the fix, Grafana loads through the tunnel and the four incident rules show as **Provisioned**:
-
-![Grafana Alerting, Alert rules: the four provisioned rules under Incident lab](docs/images/grafana-alert-rules-provisioned.png)
 
 ## Tested and not tested
 
