@@ -19,8 +19,6 @@ jobs:
   auto-triage:
     name: Auto-Triage (Read-Only)
     runs-on: ubuntu-latest
-    outputs:
-      report_path: ${{ steps.triage.outputs.report_path }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,21 +33,14 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Run idempotent triage over IAP SSH
-        id: triage
         env:
-          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-          GCP_ZONE: us-central1-a
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          ZONE: us-central1-a
           VM_NAME: lab-vm
           INCIDENT: ${{ inputs.incident }}
         run: |
           set -euo pipefail
-          REPORT_PATH="/tmp/incident-triage-${INCIDENT}.txt"
-          gcloud compute ssh "${VM_NAME}" \
-            --zone="${GCP_ZONE}" \
-            --project="${GCP_PROJECT_ID}" \
-            --tunnel-through-iap \
-            --command="bash -s -- --incident ${INCIDENT} --triage-only" < deploy/gcp-vm/remediate.sh | tee "${REPORT_PATH}"
-          echo "report_path=${REPORT_PATH}" >> "${GITHUB_OUTPUT}"
+          ./deploy/gcp-vm/remediate.sh --incident "${INCIDENT}" --triage-only
 
       - name: Upload triage report artifact
         uses: actions/upload-artifact@v4
@@ -74,18 +65,14 @@ jobs:
           service_account: ${{ secrets.GCP_IAP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
-        uses: actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v2
 
       - name: Run remediation over IAP SSH after approval
         env:
-          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-          GCP_ZONE: us-central1-a
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          ZONE: us-central1-a
           VM_NAME: lab-vm
           INCIDENT: ${{ inputs.incident }}
         run: |
           set -euo pipefail
-          gcloud compute ssh "${VM_NAME}" \
-            --zone="${GCP_ZONE}" \
-            --project="${GCP_PROJECT_ID}" \
-            --tunnel-through-iap \
-            --command="bash -s -- --incident ${INCIDENT} --yes" < deploy/gcp-vm/remediate.sh
+          ./deploy/gcp-vm/remediate.sh --incident "${INCIDENT}" --yes

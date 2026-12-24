@@ -191,3 +191,12 @@ See [docs/incident-response-flow.md](docs/incident-response-flow.md) for the Gra
 ![Automated incident triage and approval workflow](docs/images/automated-triage-approval.jpeg)
 *End-to-end lifecycle from alert trigger and Notebook investigation to automated triage and human approval.*
 
+
+## Post-Remediation Evidence (`lab-vm`)
+
+Both incidents were remediated on `lab-vm` via `./deploy/gcp-vm/remediate.sh --incident <A|B> --yes` (triage bundle saved under `/tmp/incident-triage-*.txt`, `demo-app` reset to `FAULT_MODE=none`, `/health` HTTP `200`, and Prometheus `up == 1`). Grafana UI captures were taken over an IAP tunnel (`http://localhost:3000`) to avoid Cloud Shell Web Preview `origin not allowed` rejections.
+
+- **Alert Rules (Main Folder):** ![Alert rules resolved](docs/images/alert-rules-resolved.png) — all 4 `incident-lab` rules normal on a `10s` interval.
+- **INC-A Rule Detail:** ![INC-A memory near limit rule detail](docs/images/inc-a-alert-rule-normal.png) — `Normal` state and post-remediation resident-memory drop.
+- **INC-A Notebook:** ![INC-A notebook solved](docs/images/inc-a-notebook-solved.png) — resident memory below `128 MiB` with `0` restarts (header still shows earlier `2026-12-19` drill window).
+- **INC-B Notebook:** ![INC-B notebook solved](docs/images/inc-b-notebook-solved.png) — p95 latency around `48-49 ms` with `0%` 5xx ratio (header still shows earlier `2026-12-20` drill window).
