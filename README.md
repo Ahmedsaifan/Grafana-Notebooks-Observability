@@ -4,6 +4,35 @@ Investigate two induced incidents with **Grafana 13.3 Notebooks** and real Prome
 
 > The traffic comes from this repo's own `loadgen`. The incidents are **lab exercises, not production data**.
 
+## Incident response
+
+In the incident lifecycle, **alerts detect anomalies first and initiate investigation inside a Grafana Notebook.** An alert signals that a threshold was breached and narrows the scope, while the Notebook provides reproducible evidence of root cause. *(This README presents the alerting and incident-response layer first, followed by the Notebook artifacts and screenshots.)*
+
+### The four alert rules
+
+Grafana loads them at start-up from `deploy/gcp-vm/grafana/provisioning/alerting/`. Find them in Grafana under **Alerting → Alert rules → Grafana-managed → Incident lab → incident-lab**. They are evaluated every 10 seconds and show as **Provisioned** (read-only in the UI).
+
+| Rule | Incident | Fires when | Expression | For |
+|---|---|---|---|---|
+| `INC-A memory near limit` | INC-A | memory above 110 MiB (limit 128 MiB) | `max_over_time(process_resident_memory_bytes{job="demo-app"}[2m])` > 115343360 | 0s |
+| `INC-A demo-app restarted` | INC-A | the process restarted in the last 5 minutes | `changes(process_start_time_seconds{job="demo-app"}[5m])` > 0 | 0s |
+| `INC-B 5xx ratio above 10%` | INC-B | more than 10% of requests return 5xx | `(sum(rate(http_requests_total{job="demo-app",status=~"5.."}[1m])) or vector(0)) / sum(rate(http_requests_total{job="demo-app"}[1m]))` > 0.10 | 30s |
+| `INC-B p95 latency above 1s` | INC-B | p95 latency above 1 second | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="demo-app"}[1m])))` > 1.0 | 30s |
+
+Each rule is labelled `incident` (INC-A or INC-B), `severity` and `service=demo-app`. A rule goes Normal → Pending → Firing.
+
+The contact point is a placeholder that delivers nowhere, because the lab keeps no secrets in Git. The alert **state** is still visible in the Grafana UI, and Grafana logs a failed delivery to the placeholder.
+
+### Flow
+
+1. **Alert fires.** Open **Alerting → Alert rules**. The rule name tells you the incident and the signal. Note the time it started firing.
+2. **Triage.** Open **Dashboards → Incident overview (demo-app)**. Check which signal moved: memory and restarts point to INC-A, error ratio and latency point to INC-B.
+3. **Investigate in a Notebook.** Create or seed an incident Notebook. Set the absolute UTC window from the alert's start time, with 5 minutes of padding before and 10 after. Add PromQL cells using the same expressions as the rules, then write the root cause. Both INC-A rules firing together means a memory leak ending in an OOM restart. Both INC-B rules firing means errors and latency together. One rule alone is a lead, not a conclusion.
+4. **Mitigate.** In the lab, return `demo-app` to healthy with `deploy/gcp-vm/vm-incident.sh none`.
+5. **Verify.** The rules return to Normal, `/health` returns 200, and the Prometheus targets are up. The charts should return to baseline within a few minutes.
+6. **Silences (planned drills).** When you start an incident on purpose with `vm-incident.sh`, create a silence under **Alerting → Silences** with the matcher `incident = INC-A` (or `INC-B`) and expire it when the drill ends. A silence mutes notifications only. The rules still evaluate and still show Firing.
+7. **Post-incident notes.** Finish the Notebook with root cause, mitigation and action items ([template](docs/notebook-postmortem-template.md)). Record the UTC window, the rules that fired, and the gap between the incident start and the alert firing. Export before Prometheus's 24 hours run out: `scripts/export-notebooks.sh`.
+
 ## What it looks like
 
 ![Incident overview dashboard during INC-B](docs/images/incident-dashboard.png)
@@ -127,35 +156,6 @@ deploy/gcp-vm/teardown-vm.sh --yes
 ```
 
 Prometheus keeps 24 hours, so charts for an old incident go empty. Export or screenshot first.
-
-## Incident response
-
-In the incident lifecycle, **alerts detect anomalies first and initiate investigation inside a Grafana Notebook.** An alert signals that a threshold was breached and narrows the scope, while the Notebook provides reproducible evidence of root cause. *(For readability, this README introduces the Notebook artifacts first, followed by the alerting layer.)*
-
-### The four alert rules
-
-Grafana loads them at start-up from `deploy/gcp-vm/grafana/provisioning/alerting/`. Find them in Grafana under **Alerting → Alert rules → Grafana-managed → Incident lab → incident-lab**. They are evaluated every 10 seconds and show as **Provisioned** (read-only in the UI).
-
-| Rule | Incident | Fires when | Expression | For |
-|---|---|---|---|---|
-| `INC-A memory near limit` | INC-A | memory above 110 MiB (limit 128 MiB) | `max_over_time(process_resident_memory_bytes{job="demo-app"}[2m])` > 115343360 | 0s |
-| `INC-A demo-app restarted` | INC-A | the process restarted in the last 5 minutes | `changes(process_start_time_seconds{job="demo-app"}[5m])` > 0 | 0s |
-| `INC-B 5xx ratio above 10%` | INC-B | more than 10% of requests return 5xx | `(sum(rate(http_requests_total{job="demo-app",status=~"5.."}[1m])) or vector(0)) / sum(rate(http_requests_total{job="demo-app"}[1m]))` > 0.10 | 30s |
-| `INC-B p95 latency above 1s` | INC-B | p95 latency above 1 second | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="demo-app"}[1m])))` > 1.0 | 30s |
-
-Each rule is labelled `incident` (INC-A or INC-B), `severity` and `service=demo-app`. A rule goes Normal → Pending → Firing.
-
-The contact point is a placeholder that delivers nowhere, because the lab keeps no secrets in Git. The alert **state** is still visible in the Grafana UI, and Grafana logs a failed delivery to the placeholder.
-
-### Flow
-
-1. **Alert fires.** Open **Alerting → Alert rules**. The rule name tells you the incident and the signal. Note the time it started firing.
-2. **Triage.** Open **Dashboards → Incident overview (demo-app)**. Check which signal moved: memory and restarts point to INC-A, error ratio and latency point to INC-B.
-3. **Investigate in a Notebook.** Create or seed an incident Notebook. Set the absolute UTC window from the alert's start time, with 5 minutes of padding before and 10 after. Add PromQL cells using the same expressions as the rules, then write the root cause. Both INC-A rules firing together means a memory leak ending in an OOM restart. Both INC-B rules firing means errors and latency together. One rule alone is a lead, not a conclusion.
-4. **Mitigate.** In the lab, return `demo-app` to healthy with `deploy/gcp-vm/vm-incident.sh none`.
-5. **Verify.** The rules return to Normal, `/health` returns 200, and the Prometheus targets are up. The charts should return to baseline within a few minutes.
-6. **Silences (planned drills).** When you start an incident on purpose with `vm-incident.sh`, create a silence under **Alerting → Silences** with the matcher `incident = INC-A` (or `INC-B`) and expire it when the drill ends. A silence mutes notifications only. The rules still evaluate and still show Firing.
-7. **Post-incident notes.** Finish the Notebook with root cause, mitigation and action items ([template](docs/notebook-postmortem-template.md)). Record the UTC window, the rules that fired, and the gap between the incident start and the alert firing. Export before Prometheus's 24 hours run out: `scripts/export-notebooks.sh`.
 
 ## Troubleshooting
 
