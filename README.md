@@ -158,7 +158,7 @@ After the fix, Grafana loads through the tunnel and the four incident rules show
 
 ## Tested and not tested
 
-- **Tested on a real VM:** setup, both incidents, a VM reset (Grafana comes back with its password), seeding both notebooks (HTTP 201, all four charts render), IAP access, and the four alert rules loading as **Provisioned** in Grafana 13.3.0 (see Troubleshooting).
+- **Tested on a real VM:** setup, both incidents (`INC-A` and `INC-B` triggered and cleared via `deploy/gcp-vm/vm-incident.sh` over IAP SSH, verified `health=200`, `RestartCount=0`, `OOMKilled=false`, and `up{job="demo-app"} == 1`), a VM reset (Grafana comes back with its password), seeding both notebooks (HTTP 201, all four charts render), IAP access, and the four alert rules loading as **Provisioned** in Grafana 13.3.0 (see Troubleshooting).
 - **Tested statically (`scripts/check-repo.sh`):** shell syntax, JSON/YAML, Markdown links, banned terms, no project IDs or secrets.
 - **Not tested:** a second setup from a clean project; the `repo-checks` workflow on GitHub; the Notebooks export script against the live API; the alert rules actually firing during INC-A and INC-B.
 - **Known limits:** one VM in one zone, no high availability. The Notebooks API is public preview (v2beta1) and may change.

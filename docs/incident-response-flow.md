@@ -10,7 +10,7 @@ Target architecture: the single GCP VM `lab-vm` (`e2-micro`, `us-central1-a`, 1 
 |---|---|
 | Alert rules load as **Provisioned** in Grafana 13.3.0 | Tested on the live VM (screenshot) |
 | `remediate.sh` logic (flags, prompts, exit codes, `--dry-run`) | Tested against stand-ins for `gcloud`, `docker` and `curl`, not on the live VM |
-| Alert rules **firing** during INC-A and INC-B | **Not tested** |
+| INC-A and INC-B fault injection + clear via `vm-incident.sh` (`health=200`, `up == 1`; `/api/v1/alerts` empty at snapshot) | Tested on live VM (alerts firing not captured) |
 | GitHub Actions remediation (authentication, IAP SSH, approval gate, report artifact) | **Not tested** |
 | `remediate.sh` over real IAP SSH on `lab-vm` | **Not tested** |
 
