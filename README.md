@@ -176,7 +176,7 @@ deploy/gcp-vm/  setup-vm.sh, startup.sh, vm-incident.sh, remediate.sh, seed-note
                 notebooks/ (inc-a-memory-leak.json, inc-b-errors-latency.json)
 docs/           gcp-vm-lab.md, grafana-recovery-runbook.md, notebook-postmortem-template.md,
                 verification-checklist.md, screenshot-session.md, worked-example-*.md,
-                adr/ (0001, 0002, 0004), images/ (4 screenshots), notebooks/exports/, postmortems/
+                adr/ (0001, 0002, 0004), images/ ( 7 screenshots), notebooks/exports/, postmortems/
 scripts/        export-notebooks.sh, check-repo.sh
 ```
 
