@@ -54,14 +54,14 @@ Write-ups: [INC-A memory leak](docs/worked-example-memory-leak.md), [INC-B error
 
 ### High level: who talks to what
 
-![High level architecture: who talks to what](docs/images/arch-high-level.png)
+![High level architecture: who talks to what](docs/images/arch-high-level.jpeg)
 *Keyless IAP access to `lab-vm` and boot-time secret retrieval from Secret Manager (`<PROJECT_ID>`).*
 
 Nothing is exposed to the internet. The firewall rule `allow-iap-lab` accepts only Google's IAP range (`35.235.240.0/20`) on tcp:22 and tcp:3000.
 
 ### Low level: inside the VM
 
-![Low level architecture: inside lab-vm](docs/images/arch-low-level.png)
+![Low level architecture: inside lab-vm](docs/images/arch-low-level.jpeg)
 *Container-Optimized OS layout showing `demo-app`, `loadgen`, Prometheus, Grafana, and IAP forwarding.*
 
 | Container | Host port | Memory cap | Persistent data |
