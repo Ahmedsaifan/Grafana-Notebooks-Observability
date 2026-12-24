@@ -130,7 +130,7 @@ Prometheus keeps 24 hours, so charts for an old incident go empty. Export or scr
 
 ## Incident response
 
-The order is fixed: **alerts trigger first, then a Notebook investigates the root cause.** An alert tells you something is wrong and where to look. The Notebook is where you prove why.
+In the incident lifecycle, **alerts detect anomalies first and initiate investigation inside a Grafana Notebook.** An alert signals that a threshold was breached and narrows the scope, while the Notebook provides reproducible evidence of root cause. *(For readability, this README introduces the Notebook artifacts first, followed by the alerting layer.)*
 
 ### The four alert rules
 
