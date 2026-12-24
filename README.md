@@ -211,6 +211,6 @@ scripts/        export-notebooks.sh, check-repo.sh
 
 Read [PROJECT_SPEC.md](PROJECT_SPEC.md) first. Use `<PROJECT_ID>` and `<PROJECT_NUMBER>` placeholders, never commit secrets or database files, and run `scripts/check-repo.sh` before every PR.
 
-## Incident Response (Auto-Triage, Approve-to-Fix)
+## Automated triage and approval
 
 See [docs/incident-response-flow.md](docs/incident-response-flow.md) for the Grafana alerting rules (`deploy/gcp-vm/grafana/provisioning/alerting/`), idempotent remediation script (`deploy/gcp-vm/remediate.sh`), and approval-gated workflow (`.github/workflows/incident-remediation.yml`).
