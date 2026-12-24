@@ -188,18 +188,6 @@ Read [PROJECT_SPEC.md](PROJECT_SPEC.md) first. Use `<PROJECT_ID>` and `<PROJECT_
 
 See [docs/incident-response-flow.md](docs/incident-response-flow.md) for the Grafana alerting rules (`deploy/gcp-vm/grafana/provisioning/alerting/`), idempotent remediation script (`deploy/gcp-vm/remediate.sh`), and approval-gated workflow (`.github/workflows/incident-remediation.yml`).
 
-```mermaid
-flowchart LR
-    A[Grafana Alert Fires<br/>INC-A / INC-B] --> B[Notebook Triage<br/>Root Cause Analysis]
-    B --> C[workflow_dispatch<br/>GitHub Actions]
-    
-    subgraph Auth ["Keyless OIDC Auth (WIF)"]
-        C -.->|GCP_WORKLOAD_IDENTITY_PROVIDER<br/>GCP_IAP_DEPLOY_SA / GCP_PROJECT_ID| D[auto-triage Job<br/>Read-Only via IAP SSH]
-    end
-    
-    D --> E{Approval Gate<br/>lab-vm-production<br/>Required Reviewer}
-    E -->|Approved| F[remediate Job<br/>remediate.sh --yes via IAP]
-    F --> G[(lab-vm<br/>e2-micro / us-central1-a)]
-    D -.->|Read-only logs & stats| G
-```
+![Automated incident triage and approval workflow](docs/images/automated-triage-approval.jpeg)
+*End-to-end lifecycle from alert trigger and Notebook investigation to automated triage and human approval.*
 
