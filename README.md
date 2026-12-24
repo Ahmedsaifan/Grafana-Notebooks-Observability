@@ -54,44 +54,15 @@ Write-ups: [INC-A memory leak](docs/worked-example-memory-leak.md), [INC-B error
 
 ### High level: who talks to what
 
-```mermaid
-flowchart LR
-  you["You<br/>PC with gcloud + browser"]
-  cs["Cloud Shell<br/>builds images, runs scripts"]
-  subgraph gcp["Google Cloud project"]
-    iap["Identity-Aware Proxy<br/>TCP forwarding"]
-    sm[("Secret Manager<br/>lab-grafana-admin-password")]
-    vm["lab-vm<br/>e2-micro, no external IP<br/>Grafana + Prometheus + demo-app + loadgen"]
-  end
-  you -- "IAP tunnel to localhost:3000" --> iap --> vm
-  cs -- "docker load over IAP SSH" --> vm
-  vm -- "reads password at boot" --> sm
-```
+![High level architecture: who talks to what](docs/images/arch-high-level.png)
+*Keyless IAP access to `lab-vm` and boot-time secret retrieval from Secret Manager (`<PROJECT_ID>`).*
 
 Nothing is exposed to the internet. The firewall rule `allow-iap-lab` accepts only Google's IAP range (`35.235.240.0/20`) on tcp:22 and tcp:3000.
 
 ### Low level: inside the VM
 
-```mermaid
-flowchart TB
-  subgraph vm["lab-vm: Container-Optimized OS, about 1 GB RAM + 1 GB swap file"]
-    subgraph net["Docker network: lab"]
-      l["loadgen<br/>48 MiB<br/>10 req/s"]
-      d["demo-app :8080<br/>128 MiB, swap off<br/>FAULT_MODE=none / memory_leak / errors_latency"]
-      p["prometheus :9090<br/>220 MiB<br/>scrape 15 s, 24 h / 2 GB retention"]
-      g["grafana :3000<br/>320 MiB<br/>Prometheus datasource + Incident overview dashboard"]
-    end
-    gd[("/var/lib/lab/grafana-data<br/>SQLite: users, notebooks")]
-    pd[("/var/lib/lab/prometheus-data<br/>TSDB")]
-    pw[("/var/lib/lab/secrets/admin-password<br/>mode 0400, root only")]
-  end
-  l -- "HTTP" --> d
-  p -- "scrape /metrics" --> d
-  g -- "PromQL" --> p
-  g --- gd
-  p --- pd
-  pw -- "bind mount, read-only<br/>GF_SECURITY_ADMIN_PASSWORD__FILE" --> g
-```
+![Low level architecture: inside lab-vm](docs/images/arch-low-level.png)
+*Container-Optimized OS layout showing `demo-app`, `loadgen`, Prometheus, Grafana, and IAP forwarding.*
 
 | Container | Host port | Memory cap | Persistent data |
 |---|---|---|---|
