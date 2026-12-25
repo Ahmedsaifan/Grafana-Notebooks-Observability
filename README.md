@@ -73,19 +73,7 @@ Nothing is exposed to the internet. The firewall rule `allow-iap-lab` accepts on
 
 ### Boot and secret flow
 
-```mermaid
-sequenceDiagram
-  participant S as startup.sh (runs at every boot)
-  participant SM as Secret Manager
-  participant D as Docker
-  participant G as Grafana
-  S->>SM: read lab-grafana-admin-password (VM service account, secretAccessor only)
-  S->>S: write /var/lib/lab/secrets/admin-password atomically, mode 0400
-  S->>D: start demo-app, loadgen, prometheus
-  S->>D: start grafana with the file bind-mounted read-only
-  D->>G: GF_SECURITY_ADMIN_PASSWORD__FILE
-  S->>G: grafana cli admin reset-admin-password (same password every boot)
-```
+![Boot and secret flow](docs/images/boot-and-secret-flow.jpeg)
 
 ### Deploy and incident flow
 
