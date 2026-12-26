@@ -68,12 +68,6 @@ Setup, done in the GitHub web UI (never in the repository):
 - Authentication is keyless (WIF, OIDC federation from GitHub Actions to Google Cloud): no key file is created or stored. Access to the VM is over IAP SSH only. Do not widen IAM or the firewall for this workflow, and give the deploy service account only the minimum roles for IAP tunnelling and SSH to `lab-vm`. The exact roles are **unverified**: confirm them against Google's IAP and OS Login documentation before granting anything.
 - Commands you run by hand use `--project=<PROJECT_ID>`.
 
-### Known issues to fix before the first run
-
-Found by reading the workflow; none has been exercised.
-- The `remediate` job's "Set up Cloud SDK" step names an action that does not exist (`actions/setup-gcloud@v2`). The `auto-triage` job uses the correct `google-github-actions/setup-gcloud@v2`.
-- Both SSH steps pipe `remediate.sh` to the VM and run it there (`bash -s -- ...`), but the script is written to run on a machine with `gcloud` and starts the SSH itself. On the VM it would stop with "No project set". The jobs should run `deploy/gcp-vm/remediate.sh --incident "$INCIDENT" ...` on the runner after authenticating, with `PROJECT_ID` set from the `GCP_PROJECT_ID` secret.
-
 ## Local verification commands
 
 - Dry run: `deploy/gcp-vm/remediate.sh --incident A --dry-run`

@@ -6,7 +6,7 @@ Investigate two induced incidents with **Grafana 13.3 Notebooks** and real Prome
 
 ## Incident response
 
-In the incident lifecycle, **alerts detect anomalies first and initiate investigation inside a Grafana Notebook.** An alert signals that a threshold was breached and narrows the scope, while the Notebook provides reproducible evidence of root cause. *(This README presents the alerting and incident-response layer first, followed by the Notebook artifacts and screenshots.)*
+In the incident lifecycle, **alerts detect anomalies first and initiate investigation inside a Grafana Notebook.** An alert signals that a threshold was breached and narrows the scope, while the Notebook provides reproducible evidence of root cause.
 
 ### The four alert rules
 
@@ -142,20 +142,20 @@ Wait for `Listening on port [3000]`, then browse to `http://localhost:3000`. Use
 
 **Other causes of 4003:** the `allow-iap-lab` rule is missing, you lack `roles/iap.tunnelResourceAccessor`, the zone is wrong, or the Grafana container isn't running.
 
-After the fix, Grafana loads through the tunnel and the four incident rules show as **Provisioned**:
+After the fix, Grafana loads through the tunnel and the four incident rules show as **Provisioned** (see the screenshot under What it looks like).
 
 ## Tested and not tested
 
 - **Tested on a real VM:** setup, both incidents (`INC-A` and `INC-B` triggered and cleared via `deploy/gcp-vm/vm-incident.sh` over IAP SSH, verified `health=200`, `RestartCount=0`, `OOMKilled=false`, and `up{job="demo-app"} == 1`), a VM reset (Grafana comes back with its password), seeding both notebooks (HTTP 201, all four charts render), IAP access, and the four alert rules loading as **Provisioned** in Grafana 13.3.0 (see Troubleshooting).
 - **Tested statically (`scripts/check-repo.sh`):** shell syntax, JSON/YAML, Markdown links, banned terms, no project IDs or secrets.
-- **Not tested:** a second setup from a clean project; the `repo-checks` workflow on GitHub; the Notebooks export script against the live API; the alert rules actually firing during INC-A and INC-B.
+- **Not tested:** a second setup from a clean project; `remediate.sh` over IAP SSH; the GitHub Actions remediation workflow; the Notebooks export script against the live API; the alert rules actually firing during INC-A and INC-B.
 - **Known limits:** one VM in one zone, no high availability. The Notebooks API is public preview (v2beta1) and may change.
 
 ## Repository layout
 
 ```text
 README.md  PROJECT_SPEC.md  CLAUDE.md
-.github/        copilot-instructions.md, dependabot.yml, workflows/repo-checks.yml
+.github/        copilot-instructions.md, dependabot.yml, workflows/ (repo-checks.yml, incident-remediation.yml)
 demo-app/       app.py (server and loadgen), Dockerfile, README.md
 deploy/gcp-vm/  setup-vm.sh, startup.sh, vm-incident.sh, remediate.sh, seed-notebooks.sh, teardown-vm.sh
                 Dockerfile.grafana, Dockerfile.prometheus
@@ -164,7 +164,7 @@ deploy/gcp-vm/  setup-vm.sh, startup.sh, vm-incident.sh, remediate.sh, seed-note
                 notebooks/ (inc-a-memory-leak.json, inc-b-errors-latency.json)
 docs/           gcp-vm-lab.md, grafana-recovery-runbook.md, notebook-postmortem-template.md,
                 verification-checklist.md, screenshot-session.md, worked-example-*.md,
-                adr/ (0001, 0002, 0004), images/ ( 7 screenshots), notebooks/exports/, postmortems/
+                adr/ (0001, 0002, 0004), images/ (screenshots and diagrams), notebooks/exports/, postmortems/
 scripts/        export-notebooks.sh, check-repo.sh
 ```
 
@@ -177,14 +177,14 @@ Read [PROJECT_SPEC.md](PROJECT_SPEC.md) first. Use `<PROJECT_ID>` and `<PROJECT_
 See [docs/incident-response-flow.md](docs/incident-response-flow.md) for the Grafana alerting rules (`deploy/gcp-vm/grafana/provisioning/alerting/`), idempotent remediation script (`deploy/gcp-vm/remediate.sh`), and approval-gated workflow (`.github/workflows/incident-remediation.yml`).
 
 ![Automated incident triage and approval workflow](docs/images/automated-triage-approval.jpeg)
-*End-to-end lifecycle from alert trigger and Notebook investigation to automated triage and human approval.*
+*From alert to Notebook investigation, triage and an approved fix. A person starts the workflow; it has not been tested yet.*
 
 
 ## Post-Remediation Evidence (`lab-vm`)
 
-Both incidents were remediated on `lab-vm` via `./deploy/gcp-vm/remediate.sh --incident <A|B> --yes` (triage bundle saved under `/tmp/incident-triage-*.txt`, `demo-app` reset to `FAULT_MODE=none`, `/health` HTTP `200`, and Prometheus `up == 1`). Grafana UI captures were taken over an IAP tunnel (`http://localhost:3000`) to avoid Cloud Shell Web Preview `origin not allowed` rejections.
+The screenshots below show `lab-vm` healthy again after the drills. The incidents were cleared with `deploy/gcp-vm/vm-incident.sh`; clearing them with `remediate.sh` over IAP SSH is not tested. The Grafana captures were taken over an IAP tunnel (`http://localhost:3000`) because Cloud Shell Web Preview is rejected with `origin not allowed`.
 
 - **Alert Rules (Main Folder):** ![Alert rules resolved](docs/images/alert-rules-resolved.png) — all 4 `incident-lab` rules normal on a `10s` interval.
-- **INC-A Rule Detail:** ![INC-A memory near limit rule detail](docs/images/inc-a-alert-rule-normal.png) — `- **INC-A Rule Detail:** ![INC-A memory near limit rule detail](docs/images/inc-a-alert-rule-normal.png) — Normal state after remediation, resident memory flat at about 23 MB.
-- **INC-A Notebook:** ![INC-A notebook solved](docs/images/inc-a-notebook-solved.png) — resident memory below `128 MiB` with `0` restarts (header still shows earlier `2026-12-19` drill window).
-- **INC-B Notebook:** ![INC-B notebook solved](docs/images/inc-b-notebook-solved.png) — p95 latency around `48-49 ms` with `0%` 5xx ratio (header still shows earlier `2026-12-20` drill window).
+- **INC-A Rule Detail:** ![INC-A memory near limit rule detail](docs/images/inc-a-alert-rule-normal.png) — Normal state after remediation, resident memory flat at about 23 MB.
+- **INC-A Notebook:** ![INC-A notebook after remediation](docs/images/inc-a-notebook-solved.png) — healthy baseline after remediation (time picker: last 15 minutes). The notebook text still describes the 2026-12-19 drill.
+- **INC-B Notebook:** ![INC-B notebook after remediation](docs/images/inc-b-notebook-solved.png) — p95 about 48 ms and 0% 5xx on 2026-12-24 (time picker: last 5 minutes). The notebook text still describes the 2026-12-20 drill.

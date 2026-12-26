@@ -5,12 +5,17 @@ Notebook data lives in Grafana's database and metrics live in Prometheus, which 
 ## 0. Start the lab
 Follow [gcp-vm-lab.md](gcp-vm-lab.md) and keep the VM running for the whole session. Open the IAP tunnel on your PC and browse to `http://localhost:3000`. Wait about 10 minutes after start so the dashboard shows a healthy baseline.
 
-## The three screenshots the README uses
+## The screenshots the README uses
 | File in `docs/images/` | What it shows |
 |---|---|
 | `incident-dashboard.png` | **Incident overview (demo-app)** for INC-B, UTC, range 10:40 to 11:05 on 2026-12-20 (error ratio and p95 latency rise; memory flat) |
 | `inc-a-notebook.png` | the `INC-A memory leak` notebook: question, memory vs limit chart, restarts chart, root cause |
 | `inc-b-notebook.png` | the `INC-B error spike and latency` notebook: p95 chart, 5xx ratio chart, root cause |
+| `grafana-alert-rules-provisioned.png` | the four alert rules loaded as **Provisioned** |
+| `alert-rules-resolved.png` | the four alert rules Normal after remediation |
+| `inc-a-alert-rule-normal.png` | the `INC-A memory near limit` rule detail, Normal |
+| `inc-a-notebook-solved.png` | the INC-A notebook on a healthy time range |
+| `inc-b-notebook-solved.png` | the INC-B notebook on a healthy time range |
 
 Other images are optional extras; put them in `docs/images/` and link them from the worked examples, not the README.
 
