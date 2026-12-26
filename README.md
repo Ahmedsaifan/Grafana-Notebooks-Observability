@@ -186,5 +186,5 @@ The screenshots below show `lab-vm` healthy again after the drills. The incident
 
 - **Alert Rules (Main Folder):** ![Alert rules resolved](docs/images/alert-rules-resolved.png) — all 4 `incident-lab` rules normal on a `10s` interval.
 - **INC-A Rule Detail:** ![INC-A memory near limit rule detail](docs/images/inc-a-alert-rule-normal.png) — Normal state after remediation, resident memory flat at about 23 MB.
-- **INC-A Notebook:** ![INC-A notebook after remediation](docs/images/inc-a-notebook-solved.png) — healthy baseline after remediation (time picker: last 15 minutes). The notebook text still describes the 2026-12-19 drill.
+- **INC-A Notebook:** ![INC-A notebook after remediation](docs/images/inc-a-notebook-solved.png) — healthy baseline after remediation (time picker: last 5 minutes). The notebook text still describes the 2026-12-19 drill.
 - **INC-B Notebook:** ![INC-B notebook after remediation](docs/images/inc-b-notebook-solved.png) — p95 about 48 ms and 0% 5xx on 2026-12-24 (time picker: last 5 minutes). The notebook text still describes the 2026-12-20 drill.
