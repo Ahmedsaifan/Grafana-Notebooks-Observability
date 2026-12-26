@@ -2,7 +2,7 @@
 
 This is the GCP path that produces **real incident data**: demo-app running and breaking, Prometheus scraping it, Grafana 13.3 with a ready-made dashboard, and Notebooks you write from it. Prometheus needs a disk and a steady scrape, and Grafana needs a database that survives restarts, which is why this is one VM ([ADR 0004](adr/0004-free-vm-hosts-the-full-lab-on-gcp.md)).
 
-> **Status:** run end to end on a real e2-micro. Setup, both incidents, the reboot test and the notebook seeding all worked. Not tested: a second run from a clean project, and the optional `repo-checks` workflow on GitHub.
+> **Status:** run end to end on a real e2-micro. Setup, both incidents, the reboot test and the notebook seeding all worked. Not tested: a second run from a clean project.
 
 ## What you get
 
