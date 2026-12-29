@@ -30,7 +30,7 @@ jobs:
           service_account: ${{ secrets.GCP_IAP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
 
       - name: Run idempotent triage over IAP SSH
         env:
@@ -65,7 +65,7 @@ jobs:
           service_account: ${{ secrets.GCP_IAP_DEPLOY_SA }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
 
       - name: Run remediation over IAP SSH after approval
         env:
