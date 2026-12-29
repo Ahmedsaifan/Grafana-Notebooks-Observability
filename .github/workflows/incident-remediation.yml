@@ -43,7 +43,7 @@ jobs:
           ./deploy/gcp-vm/remediate.sh --incident "${INCIDENT}" --triage-only
 
       - name: Upload triage report artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: incident-triage-report-${{ inputs.incident }}
           path: /tmp/incident-triage-*.txt
